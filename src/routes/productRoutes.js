@@ -9,6 +9,7 @@ const path = require('path');
 const fs = require('fs');
 const { dbRun, dbGet, dbAll, runInTransaction, generateDefaultSvg } = require('../config/db');
 const { verifyAdminToken } = require('../middlewares/authMiddleware');
+const { resolveAlbumUrls, scrapeYupooAlbum, sleep } = require('../services/yupooService');
 
 const router = express.Router();
 
@@ -396,6 +397,100 @@ router.post('/products/bulk', verifyAdminToken, upload.array('photos', 50), asyn
   } catch (err) {
     console.error('[ERRO POST /api/products/bulk]:', err);
     res.status(400).json({ error: err.message || 'Erro ao cadastrar produtos em massa.' });
+  }
+});
+
+// POST /api/products/import-yupoo — Importa álbuns/categorias do Yupoo baixando as fotos automaticamente
+router.post('/products/import-yupoo', verifyAdminToken, async (req, res) => {
+  try {
+    const {
+      urls,
+      category,
+      price,
+      promoPrice,
+      stock,
+      sizes,
+      customizable,
+      maxAlbums,
+      maxPhotosPerAlbum
+    } = req.body;
+
+    const numericPrice = parseFloat(String(price || '').replace(',', '.'));
+    if (isNaN(numericPrice) || numericPrice <= 0) {
+      return res.status(400).json({ error: 'Informe um preço padrão válido maior que zero.' });
+    }
+
+    const rawPromo =
+      promoPrice !== undefined && promoPrice !== null && String(promoPrice).trim() !== ''
+        ? parseFloat(String(promoPrice).replace(',', '.'))
+        : null;
+    const numericPromo = rawPromo && !isNaN(rawPromo) && rawPromo > 0 && rawPromo < numericPrice ? rawPromo : null;
+
+    const targetCategory = String(category || 'Camisas de futebol').trim();
+    const numericStock = Math.max(0, parseInt(stock, 10) || 10);
+    const parsedSizes = parseSizesInput(sizes);
+    const isCustomizable = parseBooleanFlag(customizable, 1);
+    const photosLimit = Math.min(Math.max(1, parseInt(maxPhotosPerAlbum, 10) || 4), 5);
+    const albumsLimit = Math.min(Math.max(1, parseInt(maxAlbums, 10) || 10), 30);
+
+    const albumUrls = await resolveAlbumUrls(urls, albumsLimit);
+
+    const imported = [];
+    const errors = [];
+
+    for (let i = 0; i < albumUrls.length; i++) {
+      const albumUrl = albumUrls[i];
+      try {
+        const album = await scrapeYupooAlbum(albumUrl, uploadDir, photosLimit);
+
+        const result = await dbRun(
+          `INSERT INTO products (name, description, category, image, images, price, promo_price, sizes, available, customizable, stock)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?)`,
+          [
+            album.title,
+            'Tecido respirável de alta performance com acabamento oficial.',
+            targetCategory,
+            album.images[0],
+            JSON.stringify(album.images),
+            numericPrice,
+            numericPromo,
+            JSON.stringify(parsedSizes),
+            isCustomizable,
+            numericStock
+          ]
+        );
+
+        imported.push({
+          id: result.id,
+          name: album.title,
+          photosCount: album.images.length
+        });
+      } catch (albumErr) {
+        errors.push({ url: albumUrl, error: albumErr.message });
+      }
+
+      if (i < albumUrls.length - 1) {
+        await sleep(350);
+      }
+    }
+
+    if (imported.length === 0) {
+      return res.status(400).json({
+        error: errors[0]?.error || 'Não foi possível importar nenhum álbum do Yupoo.',
+        errors
+      });
+    }
+
+    res.status(201).json({
+      message: `${imported.length} ${imported.length === 1 ? 'produto importado' : 'produtos importados'} do Yupoo com sucesso!`,
+      importedCount: imported.length,
+      failedCount: errors.length,
+      imported,
+      errors
+    });
+  } catch (err) {
+    console.error('[ERRO POST /api/products/import-yupoo]:', err);
+    res.status(400).json({ error: err.message || 'Erro ao importar álbuns do Yupoo.' });
   }
 });
 

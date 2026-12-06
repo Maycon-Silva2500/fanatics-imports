@@ -257,6 +257,64 @@
             </div>
           </div>
 
+          <!-- IMPORTADOR AUTOMÁTICO DO YUPOO -->
+          <div class="card-box" style="border-color: rgba(56, 189, 248, 0.35);">
+            <div class="card-box-header" style="flex-wrap: wrap; gap: 10px;">
+              <div>
+                <h3 style="color: var(--info);">🤖 IMPORTADOR AUTOMÁTICO DO YUPOO</h3>
+                <p style="font-size: 0.82rem; color: var(--text-sub); margin-top: 2px;">
+                  Cole o link de <strong>1 álbum</strong>, <strong>vários álbuns (1 por linha)</strong> ou uma <strong>categoria do Yupoo</strong> do seu fornecedor. O sistema baixa as fotos automaticamente para sua loja e já cria os produtos!
+                </p>
+              </div>
+            </div>
+
+            <form id="yupooImportForm">
+              <div class="form-group">
+                <label>Links do Yupoo (álbuns ou categoria — 1 link por linha) *</label>
+                <textarea id="yupooUrlsInput" class="form-control" style="width: 100%;" rows="3" required
+                  placeholder="Ex:&#10;https://fornecedor.x.yupoo.com/albums/12345678?uid=1&#10;https://fornecedor.x.yupoo.com/categories/456789"></textarea>
+              </div>
+
+              <div class="filters-bar" style="margin-bottom: 12px;">
+                <div class="filter-field" style="min-width: 170px;">
+                  <label>Categoria na Loja</label>
+                  <select id="yupooCategory" class="form-control"></select>
+                </div>
+                <div class="filter-field" style="width: 115px;">
+                  <label>Preço (R$) *</label>
+                  <input type="number" step="0.01" min="0.01" id="yupooPrice" class="form-control" value="189.90" required />
+                </div>
+                <div class="filter-field" style="width: 115px;">
+                  <label>Promo (R$)</label>
+                  <input type="number" step="0.01" min="0" id="yupooPromo" class="form-control" value="149.90" />
+                </div>
+                <div class="filter-field" style="width: 85px;">
+                  <label>Estoque</label>
+                  <input type="number" min="0" id="yupooStock" class="form-control" value="10" />
+                </div>
+                <div class="filter-field" style="width: 110px;">
+                  <label>Máx. Álbuns</label>
+                  <input type="number" min="1" max="30" id="yupooMaxAlbums" class="form-control" value="10" />
+                </div>
+                <div class="filter-field" style="width: 110px;">
+                  <label>Fotos / Produto</label>
+                  <input type="number" min="1" max="5" id="yupooMaxPhotos" class="form-control" value="4" />
+                </div>
+                <div class="filter-field" style="flex: 1; min-width: 150px;">
+                  <label>Tamanhos</label>
+                  <input type="text" id="yupooSizes" class="form-control" value="P, M, G, GG" />
+                </div>
+              </div>
+
+              <div style="display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;">
+                <small id="yupooImportStatus" style="color: var(--text-sub); font-size: 0.82rem;"></small>
+                <button type="submit" class="btn-primary" id="yupooImportBtn">
+                  🤖 Baixar Fotos e Importar do Yupoo
+                </button>
+              </div>
+            </form>
+          </div>
+
           <div class="two-col-layout">
             <div class="card-box">
               <div class="card-box-header">

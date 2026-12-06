@@ -384,6 +384,8 @@ async function loadProductsAndStock() {
     document.getElementById('pCategory').innerHTML = optionsHtml;
     const bulkCatSelect = document.getElementById('bulkDefaultCategory');
     if (bulkCatSelect) bulkCatSelect.innerHTML = optionsHtml;
+    const yupooCatSelect = document.getElementById('yupooCategory');
+    if (yupooCatSelect) yupooCatSelect.innerHTML = optionsHtml;
   }
 
   if (!prodRes.ok) return;
@@ -1102,6 +1104,71 @@ document.addEventListener('DOMContentLoaded', async () => {
       importCsvToBulkQueue(e.target.files[0]);
     }
     e.target.value = '';
+  });
+
+  // Importador Automático do Yupoo
+  document.getElementById('yupooImportForm')?.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const urls = document.getElementById('yupooUrlsInput').value.trim();
+    if (!urls) {
+      showAdminToast('Cole pelo menos um link do Yupoo.');
+      return;
+    }
+
+    const btn = document.getElementById('yupooImportBtn');
+    const statusEl = document.getElementById('yupooImportStatus');
+    btn.disabled = true;
+    btn.textContent = 'Baixando fotos do Yupoo...';
+    if (statusEl) {
+      statusEl.style.color = 'var(--warning)';
+      statusEl.textContent = 'Conectando ao Yupoo e baixando imagens para o servidor. Aguarde alguns segundos...';
+    }
+
+    try {
+      const payload = {
+        urls,
+        category: document.getElementById('yupooCategory').value,
+        price: document.getElementById('yupooPrice').value,
+        promoPrice: document.getElementById('yupooPromo').value,
+        stock: document.getElementById('yupooStock').value,
+        sizes: document.getElementById('yupooSizes').value,
+        maxAlbums: document.getElementById('yupooMaxAlbums').value,
+        maxPhotosPerAlbum: document.getElementById('yupooMaxPhotos').value,
+        customizable: true
+      };
+
+      const res = await apiFetch('/api/products/import-yupoo', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload)
+      });
+      const data = await res.json();
+
+      if (res.ok) {
+        showAdminToast(data.message || 'Produtos importados do Yupoo!');
+        if (statusEl) {
+          statusEl.style.color = 'var(--green)';
+          statusEl.textContent = `✓ ${data.message}${data.failedCount ? ` (${data.failedCount} álbum(ns) ignorado(s))` : ''}`;
+        }
+        document.getElementById('yupooUrlsInput').value = '';
+        await loadProductsAndStock();
+      } else {
+        showAdminToast(data.error || 'Erro ao importar do Yupoo.');
+        if (statusEl) {
+          statusEl.style.color = 'var(--danger)';
+          statusEl.textContent = data.error || 'Não foi possível importar os links informados.';
+        }
+      }
+    } catch {
+      showAdminToast('Erro de conexão durante a importação do Yupoo.');
+      if (statusEl) {
+        statusEl.style.color = 'var(--danger)';
+        statusEl.textContent = 'Erro de conexão com o servidor.';
+      }
+    } finally {
+      btn.disabled = false;
+      btn.textContent = '🤖 Baixar Fotos e Importar do Yupoo';
+    }
   });
 });
 
