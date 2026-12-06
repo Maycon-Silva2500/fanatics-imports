@@ -7,7 +7,7 @@ const express = require('express');
 const multer = require('multer');
 const path = require('path');
 const fs = require('fs');
-const { dbRun, dbGet, dbAll, generateDefaultSvg } = require('../config/db');
+const { dbRun, dbGet, dbAll, runInTransaction, generateDefaultSvg } = require('../config/db');
 const { verifyAdminToken } = require('../middlewares/authMiddleware');
 
 const router = express.Router();
@@ -311,6 +311,91 @@ router.delete('/products/:id', verifyAdminToken, async (req, res) => {
   } catch (err) {
     console.error('[ERRO DELETE /api/products]:', err);
     res.status(500).json({ error: 'Erro ao excluir produto.' });
+  }
+});
+
+// POST /api/products/bulk — Cadastro rápido em massa (múltiplas fotos ou CSV)
+router.post('/products/bulk', verifyAdminToken, upload.array('photos', 50), async (req, res) => {
+  try {
+    let items = [];
+    if (typeof req.body.items === 'string') {
+      items = JSON.parse(req.body.items);
+    } else if (Array.isArray(req.body.items)) {
+      items = req.body.items;
+    }
+
+    if (!Array.isArray(items) || items.length === 0) {
+      return res.status(400).json({ error: 'Nenhum produto enviado para cadastro em massa.' });
+    }
+
+    if (items.length > 100) {
+      return res.status(400).json({ error: 'Envie no máximo 100 produtos por lote.' });
+    }
+
+    const uploadedFiles = req.files || [];
+
+    const createdIds = await runInTransaction(async () => {
+      const ids = [];
+
+      for (const raw of items) {
+        const name = String(raw.name || '').trim();
+        const category = String(raw.category || 'Camisas de futebol').trim();
+        const numericPrice = parseFloat(String(raw.price || '').replace(',', '.'));
+
+        if (!name || isNaN(numericPrice) || numericPrice <= 0) {
+          throw new Error(`Produto inválido no lote ("${name || 'sem nome'}"). Verifique nome e preço.`);
+        }
+
+        const rawPromo = raw.promoPrice !== undefined && raw.promoPrice !== null && String(raw.promoPrice).trim() !== ''
+          ? parseFloat(String(raw.promoPrice).replace(',', '.'))
+          : null;
+        const numericPromo = rawPromo && !isNaN(rawPromo) && rawPromo > 0 && rawPromo < numericPrice ? rawPromo : null;
+
+        const parsedSizes = parseSizesInput(raw.sizes);
+        const isAvailable = parseBooleanFlag(raw.available, 1);
+        const isCustomizable = parseBooleanFlag(raw.customizable, 1);
+        const numericStock = Math.max(0, parseInt(raw.stock, 10) || 10);
+        const description = String(raw.description || '').trim();
+
+        let finalImages = [];
+        if (raw.fileIndex !== undefined && raw.fileIndex !== null && uploadedFiles[raw.fileIndex]) {
+          finalImages.push(`/uploads/${uploadedFiles[raw.fileIndex].filename}`);
+        } else if (raw.imageUrl && String(raw.imageUrl).trim() !== '') {
+          finalImages.push(String(raw.imageUrl).trim());
+        } else {
+          finalImages.push(generateDefaultSvg('#161616', '#00E676', name.slice(0, 12).toUpperCase()));
+        }
+
+        const result = await dbRun(
+          `INSERT INTO products (name, description, category, image, images, price, promo_price, sizes, available, customizable, stock)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+          [
+            name,
+            description,
+            category,
+            finalImages[0],
+            JSON.stringify(finalImages),
+            numericPrice,
+            numericPromo,
+            JSON.stringify(parsedSizes),
+            isAvailable,
+            isCustomizable,
+            numericStock
+          ]
+        );
+        ids.push(result.id);
+      }
+
+      return ids;
+    });
+
+    res.status(201).json({
+      message: `${createdIds.length} ${createdIds.length === 1 ? 'produto cadastrado' : 'produtos cadastrados'} com sucesso!`,
+      createdCount: createdIds.length
+    });
+  } catch (err) {
+    console.error('[ERRO POST /api/products/bulk]:', err);
+    res.status(400).json({ error: err.message || 'Erro ao cadastrar produtos em massa.' });
   }
 });
 

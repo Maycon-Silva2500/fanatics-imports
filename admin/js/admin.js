@@ -371,13 +371,19 @@ async function saveModalPaymentStatus(orderId) {
 // ============================================================================
 // 3. PRODUTOS & 6. ESTOQUE
 // ============================================================================
+let cachedCategories = [];
+let bulkQueue = [];
+
 async function loadProductsAndStock() {
   const [catRes, prodRes] = await Promise.all([fetch('/api/categories'), fetch('/api/products')]);
   if (catRes.ok) {
-    const cats = await catRes.json();
-    document.getElementById('pCategory').innerHTML = cats
-      .map((c) => `<option value="${c.name}">${c.name}</option>`)
+    cachedCategories = await catRes.json();
+    const optionsHtml = cachedCategories
+      .map((c) => `<option value="${escHtml(c.name)}">${escHtml(c.name)}</option>`)
       .join('');
+    document.getElementById('pCategory').innerHTML = optionsHtml;
+    const bulkCatSelect = document.getElementById('bulkDefaultCategory');
+    if (bulkCatSelect) bulkCatSelect.innerHTML = optionsHtml;
   }
 
   if (!prodRes.ok) return;
@@ -389,25 +395,26 @@ async function loadProductsAndStock() {
       const hasPromo = p.promoPrice && p.promoPrice < p.price;
       return `
         <tr>
-          <td><img src="${p.image}" alt="${p.name}" class="prod-thumb" /></td>
+          <td><img src="${escHtml(p.image)}" alt="${escHtml(p.name)}" class="prod-thumb" /></td>
           <td>
-            <strong>${p.name}</strong><br/>
-            <span style="font-size:0.75rem; color:var(--green);">${p.category}</span>
+            <strong>${escHtml(p.name)}</strong><br/>
+            <span style="font-size:0.75rem; color:var(--green);">${escHtml(p.category)}</span>
           </td>
           <td>
             ${hasPromo ? `<span style="text-decoration:line-through; color:var(--text-muted); font-size:0.76rem;">${formatBRL(p.price)}</span><br/>` : ''}
             <strong>${formatBRL(hasPromo ? p.promoPrice : p.price)}</strong>
           </td>
-          <td>${p.stock} un.</td>
+          <td>${Number(p.stock)} un.</td>
           <td>
             <span class="badge ${p.available && p.stock > 0 ? 'badge-green' : 'badge-danger'}">
               ${p.available && p.stock > 0 ? 'Ativo' : 'Esgotado'}
             </span>
           </td>
           <td>
-            <div style="display:flex; gap:6px;">
-              <button type="button" class="btn-secondary" style="padding:5px 10px; min-height:36px; font-size:0.78rem;" onclick="editProduct(${p.id})">Editar</button>
-              <button type="button" class="btn-danger-sm" onclick="removeProduct(${p.id}, '${p.name.replace(/'/g, "\\'")}')">Excluir</button>
+            <div style="display:flex; gap:6px; flex-wrap:wrap;">
+              <button type="button" class="btn-secondary" style="padding:5px 10px; min-height:36px; font-size:0.78rem;" onclick="editProduct(${Number(p.id)})">Editar</button>
+              <button type="button" class="btn-secondary" style="padding:5px 10px; min-height:36px; font-size:0.78rem;" onclick="duplicateProduct(${Number(p.id)})">Duplicar</button>
+              <button type="button" class="btn-danger-sm" onclick="removeProduct(${Number(p.id)}, '${escHtml(p.name).replace(/'/g, "\\'")}')">Excluir</button>
             </div>
           </td>
         </tr>
@@ -1081,4 +1088,279 @@ document.addEventListener('DOMContentLoaded', async () => {
       showAdminToast(data.error || 'Erro ao gerar backup.');
     }
   });
+
+  // Eventos de Cadastro Rápido em Massa (Fotos e CSV)
+  document.getElementById('bulkPhotosInput')?.addEventListener('change', (e) => {
+    addBulkPhotosToQueue(e.target.files);
+    e.target.value = '';
+  });
+  document.getElementById('clearBulkBtn')?.addEventListener('click', clearBulkQueue);
+  document.getElementById('publishBulkBtn')?.addEventListener('click', publishBulkQueue);
+  document.getElementById('downloadCsvTemplateBtn')?.addEventListener('click', downloadCsvTemplate);
+  document.getElementById('bulkCsvInput')?.addEventListener('change', (e) => {
+    if (e.target.files && e.target.files[0]) {
+      importCsvToBulkQueue(e.target.files[0]);
+    }
+    e.target.value = '';
+  });
 });
+
+// ============================================================================
+// DUPLICAR PRODUTO E CADASTRO RÁPIDO EM MASSA (FOTOS & CSV)
+// ============================================================================
+function duplicateProduct(id) {
+  const p = cachedProducts.find((item) => item.id === id);
+  if (!p) return;
+
+  document.getElementById('editProdId').value = '';
+  document.getElementById('prodFormHeading').textContent = 'DUPLICAR PRODUTO (NOVO)';
+  document.getElementById('pName').value = `${p.name} (Cópia)`;
+  document.getElementById('pCategory').value = p.category;
+  document.getElementById('pDescription').value = p.description || '';
+  document.getElementById('pPrice').value = p.price;
+  document.getElementById('pPromoPrice').value = p.promoPrice || '';
+  document.getElementById('pStock').value = p.stock;
+  document.getElementById('pAvailable').checked = true;
+  document.getElementById('pCustomizable').checked = Boolean(p.customizable);
+
+  document.querySelectorAll('#pSizesGroup input[type="checkbox"]').forEach((cb) => {
+    cb.checked = Array.isArray(p.sizes) && p.sizes.includes(cb.value);
+  });
+
+  document.getElementById('saveProdSubmitBtn').textContent = 'Salvar Novo Produto';
+  document.getElementById('cancelProdEditBtn').style.display = 'inline-flex';
+  showAdminToast('Dados copiados! Troque o nome/foto e clique em Salvar.');
+  document.getElementById('adminProductForm')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+}
+
+function formatNameFromFilename(filename) {
+  const withoutExt = String(filename || '').replace(/\.[^/.]+$/, '');
+  const cleaned = withoutExt.replace(/[-_]+/g, ' ').replace(/\s+/g, ' ').trim();
+  if (!cleaned) return 'Novo Produto';
+  return cleaned
+    .split(' ')
+    .map((w) => (w.length > 0 ? w[0].toUpperCase() + w.slice(1) : ''))
+    .join(' ');
+}
+
+function addBulkPhotosToQueue(fileList) {
+  if (!fileList || fileList.length === 0) return;
+
+  const defaultCat = document.getElementById('bulkDefaultCategory')?.value || 'Camisas de futebol';
+  const defaultPrice = parseFloat(document.getElementById('bulkDefaultPrice')?.value || '189.90') || 189.9;
+  const defaultPromoVal = document.getElementById('bulkDefaultPromo')?.value;
+  const defaultPromo = defaultPromoVal !== '' ? parseFloat(defaultPromoVal) : '';
+  const defaultStock = Math.max(0, parseInt(document.getElementById('bulkDefaultStock')?.value || '10', 10) || 10);
+  const defaultSizes = document.getElementById('bulkDefaultSizes')?.value || 'P, M, G, GG';
+
+  const files = Array.from(fileList).slice(0, 50 - bulkQueue.length);
+  files.forEach((file) => {
+    bulkQueue.push({
+      file,
+      previewUrl: URL.createObjectURL(file),
+      name: formatNameFromFilename(file.name),
+      category: defaultCat,
+      price: defaultPrice,
+      promoPrice: defaultPromo,
+      stock: defaultStock,
+      sizes: defaultSizes,
+      description: 'Tecido respirável de alta performance com acabamento oficial.',
+      imageUrl: ''
+    });
+  });
+
+  renderBulkQueue();
+  showAdminToast(`${files.length} ${files.length === 1 ? 'foto adicionada' : 'fotos adicionadas'} à fila!`);
+}
+
+function renderBulkQueue() {
+  const container = document.getElementById('bulkPreviewContainer');
+  const tbody = document.getElementById('bulkPreviewBody');
+  const countEl = document.getElementById('bulkPreviewCount');
+  if (!container || !tbody) return;
+
+  if (bulkQueue.length === 0) {
+    container.style.display = 'none';
+    tbody.innerHTML = '';
+    return;
+  }
+
+  container.style.display = 'block';
+  if (countEl) {
+    countEl.textContent = `${bulkQueue.length} ${bulkQueue.length === 1 ? 'produto pronto' : 'produtos prontos'} para publicar`;
+  }
+
+  const catOptions = (selected) =>
+    cachedCategories
+      .map((c) => `<option value="${escHtml(c.name)}" ${c.name === selected ? 'selected' : ''}>${escHtml(c.name)}</option>`)
+      .join('');
+
+  tbody.innerHTML = bulkQueue
+    .map(
+      (item, idx) => `
+      <tr>
+        <td>
+          ${
+            item.previewUrl || item.imageUrl
+              ? `<img src="${escHtml(item.previewUrl || item.imageUrl)}" class="prod-thumb" alt="Foto" />`
+              : `<span style="font-size:0.74rem; color:var(--text-sub);">SVG Padrão</span>`
+          }
+        </td>
+        <td>
+          <input type="text" class="form-control" style="min-width:190px; padding:6px 8px;" value="${escHtml(item.name)}"
+            onchange="bulkQueue[${idx}].name = this.value" />
+        </td>
+        <td>
+          <select class="form-control" style="min-width:140px; padding:6px 8px;" onchange="bulkQueue[${idx}].category = this.value">
+            ${catOptions(item.category)}
+          </select>
+        </td>
+        <td>
+          <input type="number" step="0.01" class="form-control" style="width:95px; padding:6px 8px;" value="${Number(item.price)}"
+            onchange="bulkQueue[${idx}].price = parseFloat(this.value) || 0" />
+        </td>
+        <td>
+          <input type="number" step="0.01" class="form-control" style="width:95px; padding:6px 8px;" value="${item.promoPrice !== '' && item.promoPrice !== null ? Number(item.promoPrice) : ''}"
+            placeholder="-" onchange="bulkQueue[${idx}].promoPrice = this.value === '' ? '' : parseFloat(this.value)" />
+        </td>
+        <td>
+          <input type="number" min="0" class="form-control" style="width:70px; padding:6px 8px;" value="${Number(item.stock)}"
+            onchange="bulkQueue[${idx}].stock = parseInt(this.value, 10) || 0" />
+        </td>
+        <td>
+          <button type="button" class="btn-danger-sm" onclick="removeBulkItem(${idx})">×</button>
+        </td>
+      </tr>
+    `
+    )
+    .join('');
+}
+
+function removeBulkItem(index) {
+  const removed = bulkQueue.splice(index, 1)[0];
+  if (removed && removed.previewUrl && removed.previewUrl.startsWith('blob:')) {
+    URL.revokeObjectURL(removed.previewUrl);
+  }
+  renderBulkQueue();
+}
+
+function clearBulkQueue() {
+  bulkQueue.forEach((item) => {
+    if (item.previewUrl && item.previewUrl.startsWith('blob:')) {
+      URL.revokeObjectURL(item.previewUrl);
+    }
+  });
+  bulkQueue = [];
+  renderBulkQueue();
+}
+
+async function publishBulkQueue() {
+  if (bulkQueue.length === 0) return;
+
+  const btn = document.getElementById('publishBulkBtn');
+  btn.disabled = true;
+  btn.textContent = `Publicando ${bulkQueue.length} produtos...`;
+
+  try {
+    const formData = new FormData();
+    let fileCounter = 0;
+    const payloadItems = bulkQueue.map((item) => {
+      let fileIndex = null;
+      if (item.file) {
+        formData.append('photos', item.file);
+        fileIndex = fileCounter++;
+      }
+      return {
+        name: item.name,
+        category: item.category,
+        price: item.price,
+        promoPrice: item.promoPrice,
+        stock: item.stock,
+        sizes: item.sizes,
+        description: item.description,
+        available: true,
+        customizable: true,
+        fileIndex,
+        imageUrl: item.imageUrl || ''
+      };
+    });
+
+    formData.append('items', JSON.stringify(payloadItems));
+
+    const res = await apiFetch('/api/products/bulk', {
+      method: 'POST',
+      body: formData
+    });
+    const data = await res.json();
+
+    if (res.ok) {
+      showAdminToast(data.message || 'Produtos publicados com sucesso!');
+      clearBulkQueue();
+      await loadProductsAndStock();
+    } else {
+      showAdminToast(data.error || 'Erro ao publicar lote de produtos.');
+    }
+  } catch {
+    showAdminToast('Erro de comunicação ao publicar produtos em massa.');
+  } finally {
+    btn.disabled = false;
+    btn.textContent = '🚀 Publicar Todos os Produtos';
+  }
+}
+
+function downloadCsvTemplate() {
+  const rows = [
+    'nome;categoria;preco;preco_promocional;estoque;tamanhos;descricao;imagem_url',
+    'Camisa Flamengo Home 2026;Camisas de futebol;189.90;149.90;15;P,M,G,GG;Tecido dry-fit oficial;',
+    'Camisa Vasco Retrô 1998;Camisas retrô;219.90;169.90;10;P,M,G,GG;Edição histórica comemorativa;',
+    'Regata NBA Celtics 2026;NBA;229.90;179.90;8;P,M,G,GG;Regata Swingman oficial;'
+  ];
+  const blob = new Blob(['\uFEFF' + rows.join('\n')], { type: 'text/csv;charset=utf-8;' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = 'modelo-produtos-fanatics.csv';
+  a.click();
+  URL.revokeObjectURL(url);
+}
+
+function importCsvToBulkQueue(file) {
+  const reader = new FileReader();
+  reader.onload = (e) => {
+    const text = String(e.target.result || '').replace(/^\uFEFF/, '');
+    const lines = text.split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
+    if (lines.length < 2) {
+      showAdminToast('A planilha CSV precisa ter cabeçalho e pelo menos 1 produto.');
+      return;
+    }
+
+    const sep = lines[0].includes(';') ? ';' : ',';
+    const defaultCat = document.getElementById('bulkDefaultCategory')?.value || 'Camisas de futebol';
+    let added = 0;
+
+    for (let i = 1; i < lines.length && bulkQueue.length < 100; i++) {
+      const cols = lines[i].split(sep).map((c) => c.trim().replace(/^"|"$/g, ''));
+      const name = cols[0];
+      const price = parseFloat((cols[2] || '').replace(',', '.'));
+      if (!name || isNaN(price) || price <= 0) continue;
+
+      bulkQueue.push({
+        file: null,
+        previewUrl: '',
+        name,
+        category: cols[1] || defaultCat,
+        price,
+        promoPrice: cols[3] ? parseFloat(cols[3].replace(',', '.')) : '',
+        stock: parseInt(cols[4], 10) || 10,
+        sizes: cols[5] || 'P, M, G, GG',
+        description: cols[6] || '',
+        imageUrl: cols[7] || ''
+      });
+      added++;
+    }
+
+    renderBulkQueue();
+    showAdminToast(`${added} ${added === 1 ? 'produto carregado' : 'produtos carregados'} da planilha! Revise e clique em Publicar.`);
+  };
+  reader.readAsText(file, 'UTF-8');
+}
