@@ -871,7 +871,7 @@ const TAB_TITLES = {
   pagamentos: 'PAGAMENTOS E TRANSAÇÕES',
   relatorios: 'RELATÓRIOS DE VENDAS',
   configuracoes: 'CONFIGURAÇÕES E BACKUPS',
-  ajuda: 'AJUDA E MANUAL'
+  ajuda: 'AJUDA'
 };
 
 function openHelpZoom(imgSrc, title) {
