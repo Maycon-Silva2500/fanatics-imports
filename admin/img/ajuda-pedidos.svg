@@ -1,0 +1,50 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 420">
+  <rect width="800" height="420" rx="14" fill="#0B0B0B"/>
+  <rect x="16" y="16" width="460" height="388" rx="12" fill="#141414" stroke="#2A2A2A"/>
+  <text x="34" y="48" fill="#FFF" font-family="Arial, sans-serif" font-weight="800" font-size="15">GERENCIAMENTO DE PEDIDOS</text>
+
+  <!-- Table row -->
+  <rect x="34" y="68" width="424" height="104" rx="8" fill="#1C1C1C" stroke="#2D2D2D"/>
+  <text x="48" y="92" fill="#00E676" font-family="Arial, sans-serif" font-weight="800" font-size="14">#FI-0001</text>
+  <text x="125" y="92" fill="#FFF" font-family="Arial, sans-serif" font-size="12" font-weight="700">João da Silva</text>
+  <text x="350" y="92" fill="#00E676" font-family="Arial, sans-serif" font-size="13" font-weight="800">R$ 177,31</text>
+  <text x="48" y="114" fill="#9CA3AF" font-family="Arial, sans-serif" font-size="11">1x Camisa Brasil 2026 (Tam: G) • Pers: SILVA #10</text>
+  <rect x="48" y="128" width="180" height="30" rx="5" fill="#0E0E0E" stroke="#00E676"/>
+  <text x="60" y="147" fill="#FFF" font-family="Arial, sans-serif" font-size="11">Enviado ▾</text>
+  <rect x="242" y="128" width="100" height="30" rx="5" fill="#2A2A2A" stroke="#444"/>
+  <text x="292" y="147" fill="#FFF" font-family="Arial, sans-serif" font-size="11" font-weight="700" text-anchor="middle">Detalhes</text>
+
+  <!-- Timeline hint -->
+  <rect x="34" y="190" width="424" height="196" rx="8" fill="#101010" stroke="#252525"/>
+  <text x="50" y="216" fill="#00E676" font-family="Arial, sans-serif" font-size="12" font-weight="700">FLUXO RECOMENDADO DO PEDIDO:</text>
+  <text x="50" y="244" fill="#D1D5DB" font-family="Arial, sans-serif" font-size="12">1. Pedido recebido → Aguardando pagamento</text>
+  <text x="50" y="272" fill="#D1D5DB" font-family="Arial, sans-serif" font-size="12">2. Pagamento aprovado (automático via PIX/Webhook)</text>
+  <text x="50" y="300" fill="#D1D5DB" font-family="Arial, sans-serif" font-size="12">3. Em preparação (separação e personalização)</text>
+  <text x="50" y="328" fill="#00E676" font-family="Arial, sans-serif" font-size="12" font-weight="700">4. Enviado + Código de Rastreio → Notifica cliente!</text>
+  <text x="50" y="356" fill="#D1D5DB" font-family="Arial, sans-serif" font-size="12">5. Entregue (ou Cancelado devolve itens ao estoque)</text>
+
+  <!-- Right side: Modal Detail -->
+  <rect x="492" y="16" width="292" height="388" rx="12" fill="#181818" stroke="#00E676" stroke-width="1.5"/>
+  <text x="512" y="48" fill="#00E676" font-family="Arial, sans-serif" font-weight="800" font-size="16">PEDIDO #FI-0001</text>
+  <rect x="512" y="64" width="252" height="96" rx="8" fill="#101010" stroke="#2A2A2A"/>
+  <text x="524" y="86" fill="#FFF" font-family="Arial, sans-serif" font-size="11">Cliente: João da Silva</text>
+  <text x="524" y="106" fill="#9CA3AF" font-family="Arial, sans-serif" font-size="11">WhatsApp: (21) 99999-8888</text>
+  <text x="524" y="126" fill="#9CA3AF" font-family="Arial, sans-serif" font-size="11">Envio: PAC Econômico (R$ 19,90)</text>
+  <text x="524" y="146" fill="#00E676" font-family="Arial, sans-serif" font-size="11">Cupom: FANATICS10 (-R$ 17,49)</text>
+
+  <text x="512" y="190" fill="#9CA3AF" font-family="Arial, sans-serif" font-size="11">Situação do Pagamento (PIX):</text>
+  <rect x="512" y="198" width="252" height="34" rx="6" fill="#0E0E0E" stroke="#333"/>
+  <text x="524" y="219" fill="#00E676" font-family="Arial, sans-serif" font-size="12" font-weight="700">Pagamento aprovado ▾</text>
+
+  <text x="512" y="258" fill="#00E676" font-family="Arial, sans-serif" font-size="11" font-weight="700">Código de Rastreio (Correios):</text>
+  <rect x="512" y="266" width="252" height="34" rx="6" fill="#0E0E0E" stroke="#00E676" stroke-width="1.5"/>
+  <text x="524" y="287" fill="#FFF" font-family="monospace" font-size="13" font-weight="700">BR987654321BR</text>
+
+  <rect x="512" y="320" width="252" height="38" rx="8" fill="#00E676"/>
+  <text x="638" y="344" fill="#000" font-family="Arial, sans-serif" font-size="12" font-weight="800" text-anchor="middle">Salvar Pagamento e Rastreio</text>
+
+  <!-- Callouts -->
+  <circle cx="48" cy="128" r="13" fill="#00E676"/><text x="48" y="133" fill="#000" font-family="Arial, sans-serif" font-weight="900" font-size="13" text-anchor="middle">1</text>
+  <circle cx="342" cy="128" r="13" fill="#00E676"/><text x="342" y="133" fill="#000" font-family="Arial, sans-serif" font-weight="900" font-size="13" text-anchor="middle">2</text>
+  <circle cx="764" cy="266" r="13" fill="#00E676"/><text x="764" y="271" fill="#000" font-family="Arial, sans-serif" font-weight="900" font-size="13" text-anchor="middle">3</text>
+</svg>

@@ -754,3 +754,112 @@ tr:hover td {
     height: 220px;
   }
 }
+
+
+/* ==========================================================================
+   ABA AJUDA / MANUAL VISUAL DO ADMINISTRADOR
+   ========================================================================== */
+.help-quick-nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 20px;
+}
+
+.help-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 20px;
+}
+
+.help-card {
+  background: var(--bg-card);
+  border: 1px solid var(--border-color);
+  border-radius: 12px;
+  padding: 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.help-card-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.help-card h3 {
+  font-size: 1.15rem;
+  color: var(--green);
+}
+
+.help-img-wrap {
+  position: relative;
+  border-radius: 10px;
+  overflow: hidden;
+  border: 1px solid var(--border-color);
+  background: #0b0b0b;
+  cursor: zoom-in;
+}
+
+.help-img-wrap img {
+  width: 100%;
+  height: auto;
+  display: block;
+  transition: transform 0.2s ease;
+}
+
+.help-img-wrap:hover img {
+  transform: scale(1.015);
+}
+
+.help-img-hint {
+  position: absolute;
+  right: 10px;
+  bottom: 10px;
+  background: rgba(10, 10, 10, 0.85);
+  color: #ffffff;
+  font-size: 0.72rem;
+  font-weight: 600;
+  padding: 4px 8px;
+  border-radius: 6px;
+  border: 1px solid var(--border-color);
+}
+
+.help-steps {
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  font-size: 0.86rem;
+  color: var(--text-sub);
+}
+
+.help-steps li {
+  display: flex;
+  gap: 8px;
+  align-items: flex-start;
+  line-height: 1.45;
+}
+
+.help-step-num {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: var(--green);
+  color: #000000;
+  font-weight: 800;
+  font-size: 0.76rem;
+  flex-shrink: 0;
+}
+
+@media (max-width: 1024px) {
+  .help-grid {
+    grid-template-columns: 1fr;
+  }
+}

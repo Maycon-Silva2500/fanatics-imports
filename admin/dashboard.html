@@ -31,6 +31,7 @@
         <button type="button" class="nav-item" data-tab="pagamentos">Pagamentos</button>
         <button type="button" class="nav-item" data-tab="relatorios">Relatórios</button>
         <button type="button" class="nav-item" data-tab="configuracoes">Configurações</button>
+        <button type="button" class="nav-item" data-tab="ajuda">❓ Ajuda / Manual</button>
       </nav>
 
       <div class="sidebar-footer">
@@ -780,6 +781,141 @@
             </div>
           </div>
         </section>
+
+        <!-- ==============================================================
+             10. ABA AJUDA / MANUAL VISUAL COM FOTOS
+             ============================================================== -->
+        <section id="tab-ajuda" class="tab-section">
+          <div class="card-box" style="margin-bottom: 20px; border-color: rgba(0, 230, 118, 0.35);">
+            <h3 style="color: var(--green); margin-bottom: 6px;">❓ MANUAL VISUAL COMPLETO — FANATICS IMPORTS</h3>
+            <p style="font-size: 0.88rem; color: var(--text-sub); margin-bottom: 14px;">
+              Aprenda passo a passo como usar todas as ferramentas da sua loja. <strong>Clique em qualquer imagem para ampliar em tela cheia.</strong>
+            </p>
+            <div class="help-quick-nav">
+              <a href="#help-fotos" class="btn-secondary" style="font-size: 0.8rem;">⚡ Subir Fotos / CSV</a>
+              <a href="#help-yupoo" class="btn-secondary" style="font-size: 0.8rem;">🤖 Importador Yupoo</a>
+              <a href="#help-pedidos" class="btn-secondary" style="font-size: 0.8rem;">📦 Pedidos & Rastreio</a>
+              <a href="#help-pagamentos" class="btn-secondary" style="font-size: 0.8rem;">💳 PIX & Mercado Pago</a>
+              <a href="#help-whatsapp" class="btn-secondary" style="font-size: 0.8rem;">💬 WhatsApp, Frete & Cupons</a>
+              <a href="#help-seguranca" class="btn-secondary" style="font-size: 0.8rem;">🔐 Senha & Backups</a>
+            </div>
+          </div>
+
+          <div class="help-grid">
+            <!-- Guia 1: Subir Fotos em Massa & CSV -->
+            <article class="help-card" id="help-fotos">
+              <div class="help-card-top">
+                <h3>1. SUBIR ATÉ 50 FOTOS DE UMA VEZ (OU CSV)</h3>
+                <button type="button" class="btn-primary" style="padding: 6px 12px; font-size: 0.76rem;" onclick="switchTab('produtos')">
+                  Ir para Produtos →
+                </button>
+              </div>
+              <div class="help-img-wrap" onclick="openHelpZoom('/admin/img/ajuda-subir-fotos.svg', 'Subir até 50 Fotos de uma vez ou Planilha CSV')">
+                <img src="/admin/img/ajuda-subir-fotos.svg" alt="Guia visual de cadastro rápido em massa por fotos e CSV" />
+                <span class="help-img-hint">🔍 Clique para ampliar</span>
+              </div>
+              <ul class="help-steps">
+                <li><span class="help-step-num">1</span><span>Escolha <strong>Categoria, Preço, Promoção, Estoque e Tamanhos</strong> padrão uma única vez na barra superior.</span></li>
+                <li><span class="help-step-num">2</span><span>Clique em <strong>Selecionar Várias Fotos</strong> e marque até 50 imagens do seu celular ou PC — cada foto vira um produto com o nome preenchido automaticamente.</span></li>
+                <li><span class="help-step-num">3</span><span>Revise os nomes/preços se quiser e clique em <strong>🚀 Publicar Todos os Produtos</strong>. Você também pode usar <strong>Baixar Modelo CSV</strong> + <strong>Importar CSV</strong> ou o botão <strong>Duplicar</strong> na tabela.</span></li>
+              </ul>
+            </article>
+
+            <!-- Guia 2: Importador Yupoo -->
+            <article class="help-card" id="help-yupoo">
+              <div class="help-card-top">
+                <h3>2. IMPORTADOR AUTOMÁTICO DO YUPOO</h3>
+                <button type="button" class="btn-primary" style="padding: 6px 12px; font-size: 0.76rem;" onclick="switchTab('produtos')">
+                  Ir para Produtos →
+                </button>
+              </div>
+              <div class="help-img-wrap" onclick="openHelpZoom('/admin/img/ajuda-yupoo.svg', 'Importador Automático de Álbuns e Categorias do Yupoo')">
+                <img src="/admin/img/ajuda-yupoo.svg" alt="Guia visual do importador automático do Yupoo" />
+                <span class="help-img-hint">🔍 Clique para ampliar</span>
+              </div>
+              <ul class="help-steps">
+                <li><span class="help-step-num">1</span><span>Abra o Yupoo do seu fornecedor, copie o link de <strong>1 álbum</strong>, <strong>vários álbuns (1 por linha)</strong> ou uma <strong>categoria inteira</strong> e cole na caixa de links.</span></li>
+                <li><span class="help-step-num">2</span><span>Escolha a <strong>Categoria na Loja, Preço, Promo, Máx. de Álbuns e Fotos por Produto</strong> (até 5 fotos de galeria por camisa).</span></li>
+                <li><span class="help-step-num">3</span><span>Clique em <strong>🤖 Baixar Fotos e Importar do Yupoo</strong>. O sistema baixa as imagens para o seu servidor (evitando bloqueio do Yupoo) e já publica na vitrine.</span></li>
+              </ul>
+            </article>
+
+            <!-- Guia 3: Pedidos & Rastreio -->
+            <article class="help-card" id="help-pedidos">
+              <div class="help-card-top">
+                <h3>3. PEDIDOS, STATUS E CÓDIGO DE RASTREIO</h3>
+                <button type="button" class="btn-primary" style="padding: 6px 12px; font-size: 0.76rem;" onclick="switchTab('pedidos')">
+                  Ir para Pedidos →
+                </button>
+              </div>
+              <div class="help-img-wrap" onclick="openHelpZoom('/admin/img/ajuda-pedidos.svg', 'Gerenciamento de Pedidos e Código de Rastreio')">
+                <img src="/admin/img/ajuda-pedidos.svg" alt="Guia visual de gerenciamento de pedidos e rastreio" />
+                <span class="help-img-hint">🔍 Clique para ampliar</span>
+              </div>
+              <ul class="help-steps">
+                <li><span class="help-step-num">1</span><span>Na aba <strong>Pedidos</strong>, use o seletor de status para avançar rapidamente: <em>Em preparação → Enviado → Entregue</em> (cancelar devolve os itens ao estoque automaticamente).</span></li>
+                <li><span class="help-step-num">2</span><span>Clique em <strong>Detalhes</strong> para ver endereço completo, personalização (nome/número), cupom usado e situação do pagamento.</span></li>
+                <li><span class="help-step-num">3</span><span>Digite o <strong>Código de Rastreio</strong> dos Correios/transportadora e clique em <strong>Salvar</strong> — o cliente vê o código na hora na página <em>Rastrear Pedido</em>!</span></li>
+              </ul>
+            </article>
+
+            <!-- Guia 4: Pagamentos PIX & Mercado Pago -->
+            <article class="help-card" id="help-pagamentos">
+              <div class="help-card-top">
+                <h3>4. PAGAMENTOS PIX E CARTÃO (MERCADO PAGO)</h3>
+                <button type="button" class="btn-primary" style="padding: 6px 12px; font-size: 0.76rem;" onclick="switchTab('pagamentos')">
+                  Ir para Pagamentos →
+                </button>
+              </div>
+              <div class="help-img-wrap" onclick="openHelpZoom('/admin/img/ajuda-pagamentos.svg', 'Pagamentos PIX QR Code e Mercado Pago')">
+                <img src="/admin/img/ajuda-pagamentos.svg" alt="Guia visual de pagamentos PIX e Mercado Pago" />
+                <span class="help-img-hint">🔍 Clique para ampliar</span>
+              </div>
+              <ul class="help-steps">
+                <li><span class="help-step-num">1</span><span>No checkout, o cliente escolhe <strong>PIX</strong> (gera QR Code + Copia e Cola com confirmação automática) ou <strong>Cartão</strong> (Checkout Pro Mercado Pago).</span></li>
+                <li><span class="help-step-num">2</span><span>Para receber dinheiro de verdade, cole seu <code>MP_ACCESS_TOKEN</code>, <code>MP_PUBLIC_KEY</code> e <code>WEBHOOK_BASE_URL</code> no arquivo <code>.env</code> (ou nas variáveis de ambiente do Render).</span></li>
+                <li><span class="help-step-num">3</span><span>Sem token configurado, o site opera em <strong>Modo Demonstração</strong> com botão de simulação para você testar tudo com segurança.</span></li>
+              </ul>
+            </article>
+
+            <!-- Guia 5: WhatsApp, Frete e Cupons -->
+            <article class="help-card" id="help-whatsapp">
+              <div class="help-card-top">
+                <h3>5. FRETE, CUPONS E WHATSAPP</h3>
+                <button type="button" class="btn-primary" style="padding: 6px 12px; font-size: 0.76rem;" onclick="switchTab('configuracoes')">
+                  Ir para Configurações →
+                </button>
+              </div>
+              <div class="help-img-wrap" onclick="openHelpZoom('/admin/img/ajuda-whatsapp-cupons.svg', 'Configuração de Frete, Cupons e WhatsApp')">
+                <img src="/admin/img/ajuda-whatsapp-cupons.svg" alt="Guia visual de frete, cupons e WhatsApp" />
+                <span class="help-img-hint">🔍 Clique para ampliar</span>
+              </div>
+              <ul class="help-steps">
+                <li><span class="help-step-num">1</span><span>Em <strong>Configurações</strong>, defina o valor mínimo para <strong>Frete Grátis</strong>, preços de <strong>PAC / SEDEX</strong> e o <strong>Número do WhatsApp</strong> (atualiza o botão flutuante da loja automaticamente).</span></li>
+                <li><span class="help-step-num">2</span><span>No bloco <strong>Cupons de Desconto</strong>, crie códigos percentuais (%) ou valor fixo (R$) e pause ou exclua quando quiser.</span></li>
+                <li><span class="help-step-num">3</span><span>Clique em <strong>Testar WhatsApp</strong> e acompanhe todos os alertas no <strong>Histórico de Notificações WhatsApp</strong>.</span></li>
+              </ul>
+            </article>
+
+            <!-- Guia 6: Segurança e Backups -->
+            <article class="help-card" id="help-seguranca">
+              <div class="help-card-top">
+                <h3>6. TROCAR SENHA E BACKUP DO BANCO</h3>
+                <button type="button" class="btn-primary" style="padding: 6px 12px; font-size: 0.76rem;" onclick="switchTab('configuracoes')">
+                  Ir para Configurações →
+                </button>
+              </div>
+              <div class="help-img-wrap" onclick="openHelpZoom('/admin/img/ajuda-backup-seguranca.svg', 'Alterar Senha Administrativa e Backup do Banco de Dados')">
+                <img src="/admin/img/ajuda-backup-seguranca.svg" alt="Guia visual de alteração de senha e backup do banco" />
+                <span class="help-img-hint">🔍 Clique para ampliar</span>
+              </div>
+              <ul class="help-steps">
+                <li><span class="help-step-num">1</span><span>Assim que colocar o site no ar, vá em <strong>Configurações → Alterar Senha do Administrador</strong> e troque a senha padrão por uma senha forte.</span></li>
+                <li><span class="help-step-num">2</span><span>O sistema cria um backup automático todo dia. Você também pode clicar em <strong>Gerar Backup Agora</strong> e em <strong>Baixar</strong> para guardar uma cópia do arquivo <code>.sqlite</code> no seu computador.</span></li>
+              </ul>
+            </article>
+          </div>
+        </section>
       </main>
 
       <footer class="admin-footer">
@@ -794,6 +930,15 @@
     <div class="modal-card">
       <button type="button" class="modal-close-btn" id="closeOrderModalBtn">×</button>
       <div id="orderDetailContent"></div>
+    </div>
+  </div>
+
+  <!-- MODAL DE ZOOM DAS IMAGENS DO MANUAL -->
+  <div class="modal-overlay" id="helpZoomModal">
+    <div class="modal-card" style="max-width: 960px; padding: 20px;">
+      <button type="button" class="modal-close-btn" id="closeHelpZoomBtn">×</button>
+      <h3 id="helpZoomTitle" style="color: var(--green); margin-bottom: 12px; padding-right: 36px;"></h3>
+      <img id="helpZoomImg" src="" alt="Guia ampliado" style="width: 100%; height: auto; border-radius: 8px; border: 1px solid var(--border-color);" />
     </div>
   </div>
 

@@ -870,8 +870,19 @@ const TAB_TITLES = {
   estoque: 'CONTROLE DE ESTOQUE',
   pagamentos: 'PAGAMENTOS E TRANSAÇÕES',
   relatorios: 'RELATÓRIOS DE VENDAS',
-  configuracoes: 'CONFIGURAÇÕES E BACKUPS'
+  configuracoes: 'CONFIGURAÇÕES E BACKUPS',
+  ajuda: 'CENTRAL DE AJUDA E MANUAL'
 };
+
+function openHelpZoom(imgSrc, title) {
+  const modal = document.getElementById('helpZoomModal');
+  const img = document.getElementById('helpZoomImg');
+  const titleEl = document.getElementById('helpZoomTitle');
+  if (!modal || !img) return;
+  img.src = imgSrc;
+  if (titleEl) titleEl.textContent = title || 'Manual Visual';
+  modal.classList.add('open');
+}
 
 function switchTab(tabName) {
   document.querySelectorAll('.nav-item').forEach((btn) => {
@@ -933,6 +944,14 @@ document.addEventListener('DOMContentLoaded', async () => {
   document.getElementById('refreshOrdersBtn').addEventListener('click', loadOrders);
   document.getElementById('closeOrderModalBtn').addEventListener('click', () => {
     document.getElementById('orderDetailModal').classList.remove('open');
+  });
+  document.getElementById('closeHelpZoomBtn')?.addEventListener('click', () => {
+    document.getElementById('helpZoomModal')?.classList.remove('open');
+  });
+  document.getElementById('helpZoomModal')?.addEventListener('click', (e) => {
+    if (e.target.id === 'helpZoomModal') {
+      e.target.classList.remove('open');
+    }
   });
 
   document.getElementById('cancelProdEditBtn').addEventListener('click', resetProductForm);

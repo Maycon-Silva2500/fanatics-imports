@@ -1,0 +1,39 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 420">
+  <rect width="800" height="420" rx="14" fill="#0B0B0B"/>
+  <!-- Left: Checkout PIX -->
+  <rect x="16" y="16" width="372" height="388" rx="12" fill="#141414" stroke="#00E676" stroke-width="1.5"/>
+  <text x="202" y="48" fill="#00E676" font-family="Arial, sans-serif" font-weight="800" font-size="15" text-anchor="middle">⚡ PAGAMENTO PIX NA LOJA</text>
+  <rect x="122" y="68" width="160" height="160" rx="10" fill="#FFFFFF"/>
+  <!-- Stylized QR -->
+  <rect x="136" y="82" width="38" height="38" fill="#0A0A0A"/><rect x="143" y="89" width="24" height="24" fill="#FFF"/><rect x="149" y="95" width="12" height="12" fill="#0A0A0A"/>
+  <rect x="230" y="82" width="38" height="38" fill="#0A0A0A"/><rect x="237" y="89" width="24" height="24" fill="#FFF"/><rect x="243" y="95" width="12" height="12" fill="#0A0A0A"/>
+  <rect x="136" y="176" width="38" height="38" fill="#0A0A0A"/><rect x="143" y="183" width="24" height="24" fill="#FFF"/><rect x="149" y="189" width="12" height="12" fill="#0A0A0A"/>
+  <rect x="188" y="132" width="28" height="28" fill="#00E676"/><rect x="196" y="102" width="14" height="14" fill="#0A0A0A"/><rect x="228" y="142" width="16" height="16" fill="#0A0A0A"/><rect x="192" y="178" width="20" height="20" fill="#0A0A0A"/><rect x="232" y="182" width="26" height="26" fill="#0A0A0A"/>
+
+  <rect x="40" y="244" width="324" height="40" rx="6" fill="#0C0C0C" stroke="#2D2D2D"/>
+  <text x="52" y="268" fill="#9CA3AF" font-family="monospace" font-size="11">00020126580014br.gov.bcb.pix0136...</text>
+  <rect x="40" y="298" width="324" height="36" rx="8" fill="#00E676"/>
+  <text x="202" y="321" fill="#000" font-family="Arial, sans-serif" font-size="12" font-weight="800" text-anchor="middle">📋 Copiar Código PIX</text>
+  <text x="202" y="362" fill="#9CA3AF" font-family="Arial, sans-serif" font-size="11" text-anchor="middle">Confirmação automática via Webhook Mercado Pago</text>
+
+  <!-- Right: Env Config -->
+  <rect x="408" y="16" width="376" height="388" rx="12" fill="#141414" stroke="#2A2A2A"/>
+  <text x="428" y="48" fill="#FFF" font-family="Arial, sans-serif" font-weight="800" font-size="15">ATIVAR MERCADO PAGO REAL</text>
+  <text x="428" y="72" fill="#9CA3AF" font-family="Arial, sans-serif" font-size="12">Adicione suas credenciais no .env ou no Render:</text>
+
+  <rect x="428" y="92" width="336" height="136" rx="8" fill="#0D0D0D" stroke="#333"/>
+  <text x="444" y="120" fill="#00E676" font-family="monospace" font-size="12">MP_ACCESS_TOKEN=APP_USR-xxxx...</text>
+  <text x="444" y="146" fill="#38BDF8" font-family="monospace" font-size="12">MP_PUBLIC_KEY=APP_USR-xxxx...</text>
+  <text x="444" y="172" fill="#FACC15" font-family="monospace" font-size="12">WEBHOOK_BASE_URL=https://seusite</text>
+  <text x="444" y="204" fill="#9CA3AF" font-family="Arial, sans-serif" font-size="11">Sem token: funciona em Modo Demonstração Local.</text>
+
+  <rect x="428" y="248" width="336" height="134" rx="8" fill="#1A1A1A" stroke="#2D2D2D"/>
+  <text x="444" y="274" fill="#00E676" font-family="Arial, sans-serif" font-size="12" font-weight="700">ONDE PEGAR AS CHAVES:</text>
+  <text x="444" y="298" fill="#D1D5DB" font-family="Arial, sans-serif" font-size="11">1. Acesse mercadopago.com.br/developers</text>
+  <text x="444" y="320" fill="#D1D5DB" font-family="Arial, sans-serif" font-size="11">2. Crie uma aplicação → Credenciais de Produção</text>
+  <text x="444" y="342" fill="#D1D5DB" font-family="Arial, sans-serif" font-size="11">3. Copie o Access Token e cole nas variáveis</text>
+  <text x="444" y="364" fill="#D1D5DB" font-family="Arial, sans-serif" font-size="11">4. Acompanhe tudo na aba Pagamentos do Admin</text>
+
+  <circle cx="40" cy="298" r="13" fill="#00E676"/><text x="40" y="303" fill="#000" font-family="Arial, sans-serif" font-weight="900" font-size="13" text-anchor="middle">1</text>
+  <circle cx="428" cy="92" r="13" fill="#00E676"/><text x="428" y="97" fill="#000" font-family="Arial, sans-serif" font-weight="900" font-size="13" text-anchor="middle">2</text>
+</svg>
