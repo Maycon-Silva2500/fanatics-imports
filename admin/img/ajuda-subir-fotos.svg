@@ -9,72 +9,70 @@
   <rect x="650" y="34" width="115" height="30" rx="6" fill="#222" stroke="#333"/>
   <text x="707" y="53" fill="#FFF" font-family="Arial, sans-serif" font-size="11" font-weight="700" text-anchor="middle">📄 Importar CSV</text>
 
-  <!-- Step 1: Defaults Bar -->
-  <rect x="36" y="96" width="728" height="62" rx="8" fill="#1C1C1C" stroke="#2D2D2D"/>
-  <text x="50" y="114" fill="#9CA3AF" font-family="Arial, sans-serif" font-size="10">Categoria Padrão</text>
-  <rect x="50" y="120" width="150" height="28" rx="5" fill="#0E0E0E" stroke="#333"/>
-  <text x="60" y="138" fill="#FFF" font-family="Arial, sans-serif" font-size="11">Camisas de futebol</text>
+  <!-- Step 1 & 2: Defaults Bar -->
+  <rect x="36" y="96" width="728" height="64" rx="8" fill="#1C1C1C" stroke="#2D2D2D"/>
+  <circle cx="54" cy="111" r="10" fill="#00E676"/><text x="54" y="115" fill="#000" font-family="Arial, sans-serif" font-weight="900" font-size="11" text-anchor="middle">1</text>
+  <text x="70" y="115" fill="#9CA3AF" font-family="Arial, sans-serif" font-size="10">Categoria Padrão</text>
+  <rect x="48" y="124" width="152" height="28" rx="5" fill="#0E0E0E" stroke="#333"/>
+  <text x="58" y="142" fill="#FFF" font-family="Arial, sans-serif" font-size="11">Camisas de futebol</text>
 
-  <text x="214" y="114" fill="#9CA3AF" font-family="Arial, sans-serif" font-size="10">Preço (R$)</text>
-  <rect x="214" y="120" width="85" height="28" rx="5" fill="#0E0E0E" stroke="#333"/>
-  <text x="224" y="138" fill="#FFF" font-family="Arial, sans-serif" font-size="11">189.90</text>
+  <text x="214" y="115" fill="#9CA3AF" font-family="Arial, sans-serif" font-size="10">Preço (R$)</text>
+  <rect x="214" y="124" width="85" height="28" rx="5" fill="#0E0E0E" stroke="#333"/>
+  <text x="224" y="142" fill="#FFF" font-family="Arial, sans-serif" font-size="11">189.90</text>
 
-  <text x="312" y="114" fill="#9CA3AF" font-family="Arial, sans-serif" font-size="10">Promo (R$)</text>
-  <rect x="312" y="120" width="85" height="28" rx="5" fill="#0E0E0E" stroke="#333"/>
-  <text x="322" y="138" fill="#00E676" font-family="Arial, sans-serif" font-size="11">149.90</text>
+  <text x="312" y="115" fill="#9CA3AF" font-family="Arial, sans-serif" font-size="10">Promo (R$)</text>
+  <rect x="312" y="124" width="85" height="28" rx="5" fill="#0E0E0E" stroke="#333"/>
+  <text x="322" y="142" fill="#00E676" font-family="Arial, sans-serif" font-size="11">149.90</text>
 
-  <text x="410" y="114" fill="#9CA3AF" font-family="Arial, sans-serif" font-size="10">Tamanhos</text>
-  <rect x="410" y="120" width="105" height="28" rx="5" fill="#0E0E0E" stroke="#333"/>
-  <text x="420" y="138" fill="#FFF" font-family="Arial, sans-serif" font-size="11">P, M, G, GG</text>
+  <text x="410" y="115" fill="#9CA3AF" font-family="Arial, sans-serif" font-size="10">Tamanhos</text>
+  <rect x="410" y="124" width="105" height="28" rx="5" fill="#0E0E0E" stroke="#333"/>
+  <text x="420" y="142" fill="#FFF" font-family="Arial, sans-serif" font-size="11">P, M, G, GG</text>
 
-  <text x="530" y="114" fill="#00E676" font-family="Arial, sans-serif" font-size="10" font-weight="700">Selecionar Várias Fotos</text>
-  <rect x="530" y="120" width="220" height="28" rx="5" fill="#0E0E0E" stroke="#00E676" stroke-width="1.5"/>
-  <text x="542" y="138" fill="#00E676" font-family="Arial, sans-serif" font-size="11" font-weight="700">📁 Escolher 12 arquivos...</text>
+  <circle cx="540" cy="111" r="10" fill="#00E676"/><text x="540" y="115" fill="#000" font-family="Arial, sans-serif" font-weight="900" font-size="11" text-anchor="middle">2</text>
+  <text x="556" y="115" fill="#00E676" font-family="Arial, sans-serif" font-size="10" font-weight="700">Selecionar Várias Fotos</text>
+  <rect x="530" y="124" width="222" height="28" rx="5" fill="#0E0E0E" stroke="#00E676" stroke-width="1.5"/>
+  <text x="542" y="142" fill="#00E676" font-family="Arial, sans-serif" font-size="11" font-weight="700">📁 3 arquivos selecionados</text>
 
-  <!-- Step 2: Editable Queue Preview -->
-  <text x="36" y="188" fill="#00E676" font-family="Arial, sans-serif" font-size="13" font-weight="700">3 produtos prontos para publicar</text>
-  <rect x="556" y="168" width="208" height="32" rx="7" fill="#00E676"/>
-  <text x="660" y="188" fill="#000" font-family="Arial, sans-serif" font-size="12" font-weight="800" text-anchor="middle">🚀 Publicar Todos os Produtos</text>
+  <!-- Step 3: Publish Bar -->
+  <text x="36" y="191" fill="#00E676" font-family="Arial, sans-serif" font-size="13" font-weight="700">3 produtos prontos para publicar</text>
+  <circle cx="536" cy="186" r="11" fill="#00E676"/><text x="536" y="190" fill="#000" font-family="Arial, sans-serif" font-weight="900" font-size="12" text-anchor="middle">3</text>
+  <rect x="554" y="170" width="210" height="32" rx="7" fill="#00E676"/>
+  <text x="659" y="190" fill="#000" font-family="Arial, sans-serif" font-size="12" font-weight="800" text-anchor="middle">🚀 Publicar Todos os Produtos</text>
 
   <!-- Rows -->
-  <rect x="36" y="210" width="728" height="52" rx="6" fill="#1A1A1A" stroke="#2A2A2A"/>
-  <rect x="48" y="218" width="36" height="36" rx="5" fill="#DC2626"/>
-  <text x="66" y="240" fill="#FFF" font-family="Arial, sans-serif" font-size="10" font-weight="800" text-anchor="middle">FLA</text>
-  <rect x="98" y="222" width="250" height="28" rx="4" fill="#0E0E0E" stroke="#333"/>
-  <text x="108" y="240" fill="#FFF" font-family="Arial, sans-serif" font-size="12">Camisa Flamengo Home 2026</text>
-  <rect x="362" y="222" width="145" height="28" rx="4" fill="#0E0E0E" stroke="#333"/>
-  <text x="372" y="240" fill="#D1D5DB" font-family="Arial, sans-serif" font-size="11">Camisas de futebol</text>
-  <rect x="520" y="222" width="85" height="28" rx="4" fill="#0E0E0E" stroke="#333"/>
-  <text x="530" y="240" fill="#FFF" font-family="Arial, sans-serif" font-size="12">189.90</text>
-  <rect x="618" y="222" width="85" height="28" rx="4" fill="#0E0E0E" stroke="#333"/>
-  <text x="628" y="240" fill="#00E676" font-family="Arial, sans-serif" font-size="12">149.90</text>
+  <rect x="36" y="212" width="728" height="52" rx="6" fill="#1A1A1A" stroke="#2A2A2A"/>
+  <rect x="48" y="220" width="36" height="36" rx="5" fill="#DC2626"/>
+  <text x="66" y="242" fill="#FFF" font-family="Arial, sans-serif" font-size="10" font-weight="800" text-anchor="middle">FLA</text>
+  <rect x="98" y="224" width="250" height="28" rx="4" fill="#0E0E0E" stroke="#333"/>
+  <text x="108" y="242" fill="#FFF" font-family="Arial, sans-serif" font-size="12">Camisa Flamengo Home 2026</text>
+  <rect x="362" y="224" width="145" height="28" rx="4" fill="#0E0E0E" stroke="#333"/>
+  <text x="372" y="242" fill="#D1D5DB" font-family="Arial, sans-serif" font-size="11">Camisas de futebol</text>
+  <rect x="520" y="224" width="85" height="28" rx="4" fill="#0E0E0E" stroke="#333"/>
+  <text x="530" y="242" fill="#FFF" font-family="Arial, sans-serif" font-size="12">189.90</text>
+  <rect x="618" y="224" width="85" height="28" rx="4" fill="#0E0E0E" stroke="#333"/>
+  <text x="628" y="242" fill="#00E676" font-family="Arial, sans-serif" font-size="12">149.90</text>
 
-  <rect x="36" y="270" width="728" height="52" rx="6" fill="#1A1A1A" stroke="#2A2A2A"/>
-  <rect x="48" y="278" width="36" height="36" rx="5" fill="#FACC15"/>
-  <text x="66" y="300" fill="#000" font-family="Arial, sans-serif" font-size="10" font-weight="800" text-anchor="middle">BRA</text>
-  <rect x="98" y="282" width="250" height="28" rx="4" fill="#0E0E0E" stroke="#333"/>
-  <text x="108" y="300" fill="#FFF" font-family="Arial, sans-serif" font-size="12">Camisa Brasil Home 2026</text>
-  <rect x="362" y="282" width="145" height="28" rx="4" fill="#0E0E0E" stroke="#333"/>
-  <text x="372" y="300" fill="#D1D5DB" font-family="Arial, sans-serif" font-size="11">Camisas de futebol</text>
-  <rect x="520" y="282" width="85" height="28" rx="4" fill="#0E0E0E" stroke="#333"/>
-  <text x="530" y="300" fill="#FFF" font-family="Arial, sans-serif" font-size="12">189.90</text>
-  <rect x="618" y="282" width="85" height="28" rx="4" fill="#0E0E0E" stroke="#333"/>
-  <text x="628" y="300" fill="#00E676" font-family="Arial, sans-serif" font-size="12">149.90</text>
+  <rect x="36" y="272" width="728" height="52" rx="6" fill="#1A1A1A" stroke="#2A2A2A"/>
+  <rect x="48" y="280" width="36" height="36" rx="5" fill="#FACC15"/>
+  <text x="66" y="302" fill="#000" font-family="Arial, sans-serif" font-size="10" font-weight="800" text-anchor="middle">BRA</text>
+  <rect x="98" y="284" width="250" height="28" rx="4" fill="#0E0E0E" stroke="#333"/>
+  <text x="108" y="302" fill="#FFF" font-family="Arial, sans-serif" font-size="12">Camisa Brasil Home 2026</text>
+  <rect x="362" y="284" width="145" height="28" rx="4" fill="#0E0E0E" stroke="#333"/>
+  <text x="372" y="302" fill="#D1D5DB" font-family="Arial, sans-serif" font-size="11">Camisas de futebol</text>
+  <rect x="520" y="284" width="85" height="28" rx="4" fill="#0E0E0E" stroke="#333"/>
+  <text x="530" y="302" fill="#FFF" font-family="Arial, sans-serif" font-size="12">189.90</text>
+  <rect x="618" y="284" width="85" height="28" rx="4" fill="#0E0E0E" stroke="#333"/>
+  <text x="628" y="302" fill="#00E676" font-family="Arial, sans-serif" font-size="12">149.90</text>
 
-  <rect x="36" y="330" width="728" height="52" rx="6" fill="#1A1A1A" stroke="#2A2A2A"/>
-  <rect x="48" y="338" width="36" height="36" rx="5" fill="#581C87"/>
-  <text x="66" y="360" fill="#FACC15" font-family="Arial, sans-serif" font-size="10" font-weight="800" text-anchor="middle">NBA</text>
-  <rect x="98" y="342" width="250" height="28" rx="4" fill="#0E0E0E" stroke="#333"/>
-  <text x="108" y="360" fill="#FFF" font-family="Arial, sans-serif" font-size="12">Regata Lakers 2026</text>
-  <rect x="362" y="342" width="145" height="28" rx="4" fill="#0E0E0E" stroke="#333"/>
-  <text x="372" y="360" fill="#D1D5DB" font-family="Arial, sans-serif" font-size="11">NBA</text>
-  <rect x="520" y="342" width="85" height="28" rx="4" fill="#0E0E0E" stroke="#333"/>
-  <text x="530" y="360" fill="#FFF" font-family="Arial, sans-serif" font-size="12">229.90</text>
-  <rect x="618" y="342" width="85" height="28" rx="4" fill="#0E0E0E" stroke="#333"/>
-  <text x="628" y="360" fill="#00E676" font-family="Arial, sans-serif" font-size="12">179.90</text>
-
-  <!-- Callout Badges -->
-  <circle cx="48" cy="96" r="14" fill="#00E676"/><text x="48" y="101" fill="#000" font-family="Arial, sans-serif" font-weight="900" font-size="14" text-anchor="middle">1</text>
-  <circle cx="530" cy="96" r="14" fill="#00E676"/><text x="530" y="101" fill="#000" font-family="Arial, sans-serif" font-weight="900" font-size="14" text-anchor="middle">2</text>
-  <circle cx="764" cy="168" r="14" fill="#00E676"/><text x="764" y="173" fill="#000" font-family="Arial, sans-serif" font-weight="900" font-size="14" text-anchor="middle">3</text>
+  <rect x="36" y="332" width="728" height="52" rx="6" fill="#1A1A1A" stroke="#2A2A2A"/>
+  <rect x="48" y="340" width="36" height="36" rx="5" fill="#581C87"/>
+  <text x="66" y="362" fill="#FACC15" font-family="Arial, sans-serif" font-size="10" font-weight="800" text-anchor="middle">NBA</text>
+  <rect x="98" y="344" width="250" height="28" rx="4" fill="#0E0E0E" stroke="#333"/>
+  <text x="108" y="362" fill="#FFF" font-family="Arial, sans-serif" font-size="12">Regata Lakers 2026</text>
+  <rect x="362" y="344" width="145" height="28" rx="4" fill="#0E0E0E" stroke="#333"/>
+  <text x="372" y="362" fill="#D1D5DB" font-family="Arial, sans-serif" font-size="11">NBA</text>
+  <rect x="520" y="344" width="85" height="28" rx="4" fill="#0E0E0E" stroke="#333"/>
+  <text x="530" y="362" fill="#FFF" font-family="Arial, sans-serif" font-size="12">229.90</text>
+  <rect x="618" y="344" width="85" height="28" rx="4" fill="#0E0E0E" stroke="#333"/>
+  <text x="628" y="362" fill="#00E676" font-family="Arial, sans-serif" font-size="12">179.90</text>
 </svg>

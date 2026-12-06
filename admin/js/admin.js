@@ -871,7 +871,7 @@ const TAB_TITLES = {
   pagamentos: 'PAGAMENTOS E TRANSAÇÕES',
   relatorios: 'RELATÓRIOS DE VENDAS',
   configuracoes: 'CONFIGURAÇÕES E BACKUPS',
-  ajuda: 'CENTRAL DE AJUDA E MANUAL'
+  ajuda: 'AJUDA E MANUAL'
 };
 
 function openHelpZoom(imgSrc, title) {
@@ -951,6 +951,12 @@ document.addEventListener('DOMContentLoaded', async () => {
   document.getElementById('helpZoomModal')?.addEventListener('click', (e) => {
     if (e.target.id === 'helpZoomModal') {
       e.target.classList.remove('open');
+    }
+  });
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') {
+      document.getElementById('helpZoomModal')?.classList.remove('open');
+      document.getElementById('orderDetailModal')?.classList.remove('open');
     }
   });
 

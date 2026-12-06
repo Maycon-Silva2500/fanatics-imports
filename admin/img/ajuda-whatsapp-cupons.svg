@@ -3,20 +3,23 @@
   <!-- Left: Shipping & WhatsApp -->
   <rect x="16" y="16" width="376" height="388" rx="12" fill="#141414" stroke="#2A2A2A"/>
   <text x="34" y="48" fill="#FFF" font-family="Arial, sans-serif" font-weight="800" font-size="14">LOJA, FRETE &amp; WHATSAPP</text>
-  <rect x="260" y="28" width="114" height="28" rx="6" fill="#222" stroke="#00E676"/>
-  <text x="317" y="46" fill="#00E676" font-family="Arial, sans-serif" font-size="11" font-weight="700" text-anchor="middle">Testar WhatsApp</text>
 
-  <text x="34" y="84" fill="#9CA3AF" font-family="Arial, sans-serif" font-size="10">Frete Grátis acima de (R$)</text>
-  <rect x="34" y="92" width="160" height="30" rx="5" fill="#0E0E0E" stroke="#333"/>
-  <text x="44" y="111" fill="#00E676" font-family="Arial, sans-serif" font-size="12" font-weight="700">299.90</text>
+  <circle cx="242" cy="42" r="10" fill="#00E676"/><text x="242" y="46" fill="#000" font-family="Arial, sans-serif" font-weight="900" font-size="11" text-anchor="middle">3</text>
+  <rect x="258" y="28" width="116" height="28" rx="6" fill="#222" stroke="#00E676"/>
+  <text x="316" y="46" fill="#00E676" font-family="Arial, sans-serif" font-size="11" font-weight="700" text-anchor="middle">Testar WhatsApp</text>
 
-  <text x="208" y="84" fill="#9CA3AF" font-family="Arial, sans-serif" font-size="10">PAC (R$) / SEDEX (R$)</text>
-  <rect x="208" y="92" width="164" height="30" rx="5" fill="#0E0E0E" stroke="#333"/>
-  <text x="218" y="111" fill="#FFF" font-family="Arial, sans-serif" font-size="12">19.90  |  34.90</text>
+  <circle cx="44" cy="82" r="10" fill="#00E676"/><text x="44" y="86" fill="#000" font-family="Arial, sans-serif" font-weight="900" font-size="11" text-anchor="middle">1</text>
+  <text x="60" y="86" fill="#9CA3AF" font-family="Arial, sans-serif" font-size="10">Frete Grátis acima de (R$)</text>
+  <rect x="34" y="96" width="160" height="30" rx="5" fill="#0E0E0E" stroke="#333"/>
+  <text x="44" y="115" fill="#00E676" font-family="Arial, sans-serif" font-size="12" font-weight="700">299.90</text>
 
-  <text x="34" y="150" fill="#9CA3AF" font-family="Arial, sans-serif" font-size="10">Número WhatsApp da Loja (Botão + Alertas)</text>
-  <rect x="34" y="158" width="338" height="30" rx="5" fill="#0E0E0E" stroke="#00E676"/>
-  <text x="44" y="177" fill="#FFF" font-family="Arial, sans-serif" font-size="12">5521999999999</text>
+  <text x="208" y="86" fill="#9CA3AF" font-family="Arial, sans-serif" font-size="10">PAC (R$) / SEDEX (R$)</text>
+  <rect x="208" y="96" width="164" height="30" rx="5" fill="#0E0E0E" stroke="#333"/>
+  <text x="218" y="115" fill="#FFF" font-family="Arial, sans-serif" font-size="12">19.90  |  34.90</text>
+
+  <text x="34" y="152" fill="#9CA3AF" font-family="Arial, sans-serif" font-size="10">Número WhatsApp da Loja (Botão + Alertas)</text>
+  <rect x="34" y="160" width="338" height="30" rx="5" fill="#0E0E0E" stroke="#00E676"/>
+  <text x="44" y="179" fill="#FFF" font-family="Arial, sans-serif" font-size="12">5521999999999</text>
 
   <rect x="34" y="206" width="338" height="36" rx="7" fill="#00E676"/>
   <text x="203" y="229" fill="#000" font-family="Arial, sans-serif" font-size="12" font-weight="800" text-anchor="middle">Salvar Configurações</text>
@@ -31,31 +34,28 @@
   <rect x="408" y="16" width="376" height="388" rx="12" fill="#141414" stroke="#2A2A2A"/>
   <text x="428" y="48" fill="#00E676" font-family="Arial, sans-serif" font-weight="800" font-size="15">🎟️ CUPONS DE DESCONTO</text>
 
-  <text x="428" y="84" fill="#9CA3AF" font-family="Arial, sans-serif" font-size="10">Código do Cupom</text>
-  <rect x="428" y="92" width="160" height="30" rx="5" fill="#0E0E0E" stroke="#333"/>
-  <text x="438" y="111" fill="#FFF" font-family="Arial, sans-serif" font-size="12" font-weight="700">PROMO15</text>
+  <circle cx="438" cy="82" r="10" fill="#00E676"/><text x="438" y="86" fill="#000" font-family="Arial, sans-serif" font-weight="900" font-size="11" text-anchor="middle">2</text>
+  <text x="454" y="86" fill="#9CA3AF" font-family="Arial, sans-serif" font-size="10">Código do Cupom</text>
+  <rect x="428" y="96" width="160" height="30" rx="5" fill="#0E0E0E" stroke="#333"/>
+  <text x="438" y="115" fill="#FFF" font-family="Arial, sans-serif" font-size="12" font-weight="700">PROMO15</text>
 
-  <text x="602" y="84" fill="#9CA3AF" font-family="Arial, sans-serif" font-size="10">Tipo / Valor</text>
-  <rect x="602" y="92" width="162" height="30" rx="5" fill="#0E0E0E" stroke="#333"/>
-  <text x="612" y="111" fill="#00E676" font-family="Arial, sans-serif" font-size="12">Percentual • 15%</text>
+  <text x="602" y="86" fill="#9CA3AF" font-family="Arial, sans-serif" font-size="10">Tipo / Valor</text>
+  <rect x="602" y="96" width="162" height="30" rx="5" fill="#0E0E0E" stroke="#333"/>
+  <text x="612" y="115" fill="#00E676" font-family="Arial, sans-serif" font-size="12">Percentual • 15%</text>
 
-  <rect x="428" y="138" width="336" height="34" rx="7" fill="#00E676"/>
-  <text x="596" y="160" fill="#000" font-family="Arial, sans-serif" font-size="12" font-weight="800" text-anchor="middle">Criar Cupom</text>
+  <rect x="428" y="142" width="336" height="34" rx="7" fill="#00E676"/>
+  <text x="596" y="164" fill="#000" font-family="Arial, sans-serif" font-size="12" font-weight="800" text-anchor="middle">Criar Cupom</text>
 
   <!-- Coupon table -->
-  <rect x="428" y="192" width="336" height="52" rx="6" fill="#1C1C1C" stroke="#2D2D2D"/>
-  <text x="444" y="222" fill="#00E676" font-family="Arial, sans-serif" font-weight="800" font-size="13">FANATICS10</text>
-  <text x="556" y="222" fill="#FFF" font-family="Arial, sans-serif" font-size="12">10% OFF</text>
-  <rect x="688" y="206" width="60" height="24" rx="12" fill="#0F3A26"/>
-  <text x="718" y="222" fill="#00E676" font-family="Arial, sans-serif" font-size="10" font-weight="700" text-anchor="middle">Ativo</text>
+  <rect x="428" y="196" width="336" height="52" rx="6" fill="#1C1C1C" stroke="#2D2D2D"/>
+  <text x="444" y="226" fill="#00E676" font-family="Arial, sans-serif" font-weight="800" font-size="13">FANATICS10</text>
+  <text x="556" y="226" fill="#FFF" font-family="Arial, sans-serif" font-size="12">10% OFF</text>
+  <rect x="688" y="210" width="60" height="24" rx="12" fill="#0F3A26"/>
+  <text x="718" y="226" fill="#00E676" font-family="Arial, sans-serif" font-size="10" font-weight="700" text-anchor="middle">Ativo</text>
 
-  <rect x="428" y="254" width="336" height="52" rx="6" fill="#1C1C1C" stroke="#2D2D2D"/>
-  <text x="444" y="284" fill="#00E676" font-family="Arial, sans-serif" font-weight="800" font-size="13">BEMVINDO15</text>
-  <text x="556" y="284" fill="#FFF" font-family="Arial, sans-serif" font-size="12">R$ 15,00</text>
-  <rect x="688" y="268" width="60" height="24" rx="12" fill="#0F3A26"/>
-  <text x="718" y="284" fill="#00E676" font-family="Arial, sans-serif" font-size="10" font-weight="700" text-anchor="middle">Ativo</text>
-
-  <circle cx="34" cy="92" r="13" fill="#00E676"/><text x="34" y="97" fill="#000" font-family="Arial, sans-serif" font-weight="900" font-size="13" text-anchor="middle">1</text>
-  <circle cx="428" cy="92" r="13" fill="#00E676"/><text x="428" y="97" fill="#000" font-family="Arial, sans-serif" font-weight="900" font-size="13" text-anchor="middle">2</text>
-  <circle cx="374" cy="28" r="13" fill="#00E676"/><text x="374" y="33" fill="#000" font-family="Arial, sans-serif" font-weight="900" font-size="13" text-anchor="middle">3</text>
+  <rect x="428" y="258" width="336" height="52" rx="6" fill="#1C1C1C" stroke="#2D2D2D"/>
+  <text x="444" y="288" fill="#00E676" font-family="Arial, sans-serif" font-weight="800" font-size="13">BEMVINDO15</text>
+  <text x="556" y="288" fill="#FFF" font-family="Arial, sans-serif" font-size="12">R$ 15,00</text>
+  <rect x="688" y="272" width="60" height="24" rx="12" fill="#0F3A26"/>
+  <text x="718" y="288" fill="#00E676" font-family="Arial, sans-serif" font-size="10" font-weight="700" text-anchor="middle">Ativo</text>
 </svg>

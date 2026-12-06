@@ -763,7 +763,6 @@ tr:hover td {
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
-  margin-bottom: 20px;
 }
 
 .help-grid {
@@ -787,21 +786,28 @@ tr:hover td {
   justify-content: space-between;
   align-items: center;
   gap: 10px;
-  flex-wrap: wrap;
+  min-height: 44px;
+}
+
+.help-card-top button {
+  white-space: nowrap;
+  flex-shrink: 0;
 }
 
 .help-card h3 {
-  font-size: 1.15rem;
+  font-size: 0.98rem;
+  line-height: 1.25;
   color: var(--green);
 }
 
 .help-img-wrap {
-  position: relative;
   border-radius: 10px;
   overflow: hidden;
   border: 1px solid var(--border-color);
   background: #0b0b0b;
   cursor: zoom-in;
+  display: flex;
+  flex-direction: column;
 }
 
 .help-img-wrap img {
@@ -812,20 +818,22 @@ tr:hover td {
 }
 
 .help-img-wrap:hover img {
-  transform: scale(1.015);
+  transform: scale(1.01);
 }
 
 .help-img-hint {
-  position: absolute;
-  right: 10px;
-  bottom: 10px;
-  background: rgba(10, 10, 10, 0.85);
-  color: #ffffff;
-  font-size: 0.72rem;
+  display: block;
+  text-align: right;
+  background: #101010;
+  color: var(--text-sub);
+  font-size: 0.74rem;
   font-weight: 600;
-  padding: 4px 8px;
-  border-radius: 6px;
-  border: 1px solid var(--border-color);
+  padding: 6px 12px;
+  border-top: 1px solid var(--border-color);
+}
+
+.help-img-wrap:hover .help-img-hint {
+  color: var(--green);
 }
 
 .help-steps {
@@ -861,5 +869,20 @@ tr:hover td {
 @media (max-width: 1024px) {
   .help-grid {
     grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 640px) {
+  .help-card-top {
+    flex-direction: column;
+    align-items: flex-start;
+    min-height: auto;
+  }
+  #helpZoomModal {
+    padding: 6px;
+  }
+  #helpZoomModal .modal-card {
+    max-width: 98vw;
+    padding: 12px;
   }
 }
