@@ -3,7 +3,6 @@
  * Desenvolvido por Maycon Silva
  */
 
-const sqlite3 = require('sqlite3').verbose();
 const bcrypt = require('bcryptjs');
 const path = require('path');
 const fs = require('fs');
@@ -15,20 +14,42 @@ if (!fs.existsSync(dbDir)) {
   fs.mkdirSync(dbDir, { recursive: true });
 }
 
-const db = new sqlite3.Database(dbPath, (err) => {
-  if (err) {
-    console.error('[DB ERRO] Falha ao conectar ao SQLite:', err.message);
-  } else {
-    console.log(`[DB OK] Conectado ao banco SQLite em: ${dbPath}`);
-  }
-});
+let db = null;
+let useNativeNodeSqlite = false;
 
-// Ativa integridade referencial e modo WAL para melhor concorrência
-db.run('PRAGMA foreign_keys = ON');
-db.run('PRAGMA journal_mode = WAL');
+try {
+  const sqlite3 = require('sqlite3').verbose();
+  db = new sqlite3.Database(dbPath, (err) => {
+    if (err) {
+      console.error('[DB ERRO] Falha ao conectar ao SQLite:', err.message);
+    } else {
+      console.log(`[DB OK] Conectado ao banco SQLite (sqlite3) em: ${dbPath}`);
+    }
+  });
+  db.run('PRAGMA foreign_keys = ON');
+  db.run('PRAGMA journal_mode = WAL');
+} catch (nativeErr) {
+  const { DatabaseSync } = require('node:sqlite');
+  useNativeNodeSqlite = true;
+  db = new DatabaseSync(dbPath);
+  db.exec('PRAGMA foreign_keys = ON');
+  db.exec('PRAGMA journal_mode = WAL');
+  console.log(`[DB OK] Conectado ao banco SQLite (node:sqlite) em: ${dbPath}`);
+}
 
 // Wrappers Promise para queries parametrizadas (proteção contra SQL Injection)
 function dbRun(sql, params = []) {
+  if (useNativeNodeSqlite) {
+    return new Promise((resolve, reject) => {
+      try {
+        const stmt = db.prepare(sql);
+        const info = stmt.run(...params);
+        resolve({ id: Number(info.lastInsertRowid || 0), changes: Number(info.changes || 0) });
+      } catch (err) {
+        reject(err);
+      }
+    });
+  }
   return new Promise((resolve, reject) => {
     db.run(sql, params, function (err) {
       if (err) return reject(err);
@@ -38,6 +59,17 @@ function dbRun(sql, params = []) {
 }
 
 function dbGet(sql, params = []) {
+  if (useNativeNodeSqlite) {
+    return new Promise((resolve, reject) => {
+      try {
+        const stmt = db.prepare(sql);
+        const row = stmt.get(...params);
+        resolve(row ? { ...row } : undefined);
+      } catch (err) {
+        reject(err);
+      }
+    });
+  }
   return new Promise((resolve, reject) => {
     db.get(sql, params, (err, row) => {
       if (err) return reject(err);
@@ -47,6 +79,17 @@ function dbGet(sql, params = []) {
 }
 
 function dbAll(sql, params = []) {
+  if (useNativeNodeSqlite) {
+    return new Promise((resolve, reject) => {
+      try {
+        const stmt = db.prepare(sql);
+        const rows = stmt.all(...params);
+        resolve(rows.map((r) => ({ ...r })));
+      } catch (err) {
+        reject(err);
+      }
+    });
+  }
   return new Promise((resolve, reject) => {
     db.all(sql, params, (err, rows) => {
       if (err) return reject(err);
@@ -262,6 +305,38 @@ async function initDatabase() {
     )
   `);
 
+  // 10. Tabela de Cupons de Desconto
+  await dbRun(`
+    CREATE TABLE IF NOT EXISTS coupons (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      code TEXT NOT NULL UNIQUE,
+      discount_type TEXT NOT NULL DEFAULT 'percent',
+      discount_value REAL NOT NULL,
+      min_order_value REAL DEFAULT 0,
+      max_uses INTEGER DEFAULT 0,
+      used_count INTEGER DEFAULT 0,
+      active INTEGER DEFAULT 1,
+      expires_at TEXT,
+      created_at DATETIME DEFAULT CURRENT_TIMESTAMP
+    )
+  `);
+
+  // Migrações seguras de colunas adicionais em orders (para bancos já existentes)
+  const orderCols = await dbAll(`PRAGMA table_info(orders)`);
+  const existingOrderColNames = new Set(orderCols.map((c) => c.name));
+  const extraOrderColumns = [
+    ['shipping_method', "TEXT DEFAULT 'PAC'"],
+    ['shipping_cost', 'REAL DEFAULT 0'],
+    ['coupon_code', 'TEXT'],
+    ['discount_amount', 'REAL DEFAULT 0'],
+    ['tracking_code', 'TEXT']
+  ];
+  for (const [colName, colDef] of extraOrderColumns) {
+    if (!existingOrderColNames.has(colName)) {
+      await dbRun(`ALTER TABLE orders ADD COLUMN ${colName} ${colDef}`);
+    }
+  }
+
   // Índices para consultas rápidas
   await dbRun(`CREATE INDEX IF NOT EXISTS idx_products_category ON products(category)`);
   await dbRun(`CREATE INDEX IF NOT EXISTS idx_orders_code ON orders(code)`);
@@ -269,6 +344,7 @@ async function initDatabase() {
   await dbRun(`CREATE INDEX IF NOT EXISTS idx_orders_status ON orders(order_status)`);
   await dbRun(`CREATE INDEX IF NOT EXISTS idx_payments_order ON payments(order_id)`);
   await dbRun(`CREATE INDEX IF NOT EXISTS idx_payments_external ON payments(external_id)`);
+  await dbRun(`CREATE INDEX IF NOT EXISTS idx_coupons_code ON coupons(code)`);
 
   // Garante o usuário administrador inicial com senha protegida por hash
   const adminCount = await dbGet(`SELECT COUNT(*) as total FROM admin_users`);
@@ -291,11 +367,27 @@ async function initDatabase() {
     ['whatsapp_enabled', process.env.WHATSAPP_ENABLED || 'false'],
     ['whatsapp_api_token', process.env.WHATSAPP_API_TOKEN || ''],
     ['whatsapp_phone_number_id', process.env.WHATSAPP_PHONE_NUMBER_ID || ''],
-    ['whatsapp_destination_number', process.env.WHATSAPP_DESTINATION_NUMBER || '']
+    ['whatsapp_destination_number', process.env.WHATSAPP_DESTINATION_NUMBER || '5521999999999'],
+    ['free_shipping_threshold', '299.90'],
+    ['shipping_pac_cost', '19.90'],
+    ['shipping_sedex_cost', '34.90']
   ];
 
   for (const [k, v] of defaultSettings) {
     await dbRun(`INSERT OR IGNORE INTO settings (key, value) VALUES (?, ?)`, [k, v]);
+  }
+
+  // Garante cupons promocionais iniciais se a tabela estiver vazia
+  const couponCount = await dbGet(`SELECT COUNT(*) as total FROM coupons`);
+  if (couponCount && couponCount.total === 0) {
+    await dbRun(
+      `INSERT INTO coupons (code, discount_type, discount_value, min_order_value, max_uses, active) VALUES (?, ?, ?, ?, ?, 1)`,
+      ['FANATICS10', 'percent', 10, 0, 0]
+    );
+    await dbRun(
+      `INSERT INTO coupons (code, discount_type, discount_value, min_order_value, max_uses, active) VALUES (?, ?, ?, ?, ?, 1)`,
+      ['BEMVINDO15', 'fixed', 15, 120, 0]
+    );
   }
 
   // Garante as 8 categorias oficiais

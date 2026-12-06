@@ -1,13 +1,41 @@
 /**
- * FANATICS IMPORTS — VITRINE DINÂMICA, FILTROS E PERSONALIZAÇÃO DE PRODUTOS
+ * FANATICS IMPORTS — VITRINE DINÂMICA, FILTROS, ORDENAÇÃO E PERSONALIZAÇÃO
  * Desenvolvido por Maycon Silva
  */
 
 let allProducts = [];
 let activeCategory = 'Todas';
 let searchTerm = '';
+let activeSort = 'recent';
 let selectedModalProduct = null;
 let selectedModalSize = null;
+
+function esc(str) {
+  return String(str ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
+function getEffectivePrice(product) {
+  const hasPromo = product.promoPrice && Number(product.promoPrice) < Number(product.price);
+  return hasPromo ? Number(product.promoPrice) : Number(product.price);
+}
+
+async function syncStoreInfo() {
+  try {
+    const res = await fetch('/api/store-info');
+    if (!res.ok) return;
+    const info = await res.json();
+    const waBtn = document.getElementById('floatingWhatsappBtn');
+    if (waBtn && info.whatsappNumber) {
+      const msg = encodeURIComponent(`Olá! Vim pelo site da ${info.storeName} e preciso de ajuda.`);
+      waBtn.href = `https://wa.me/${info.whatsappNumber}?text=${msg}`;
+    }
+  } catch {}
+}
 
 async function loadCategories() {
   const bar = document.getElementById('categoriesBar');
@@ -21,7 +49,7 @@ async function loadCategories() {
     bar.innerHTML = `
       <button class="category-pill active" data-category="Todas">Todas as Categorias</button>
       ${categories
-        .map((cat) => `<button class="category-pill" data-category="${cat.name}">${cat.name}</button>`)
+        .map((cat) => `<button class="category-pill" data-category="${esc(cat.name)}">${esc(cat.name)}</button>`)
         .join('')}
     `;
 
@@ -62,20 +90,33 @@ function renderProducts() {
   const headingEl = document.getElementById('catalogHeading');
   if (!grid) return;
 
-  const filtered = allProducts.filter((p) => {
+  let filtered = allProducts.filter((p) => {
     const matchesCategory = activeCategory === 'Todas' || p.category === activeCategory;
+    const term = searchTerm.toLowerCase();
     const matchesSearch =
-      p.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      p.category.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      (p.description && p.description.toLowerCase().includes(searchTerm.toLowerCase()));
+      p.name.toLowerCase().includes(term) ||
+      p.category.toLowerCase().includes(term) ||
+      (p.description && p.description.toLowerCase().includes(term));
     return matchesCategory && matchesSearch;
   });
+
+  if (activeSort === 'price_asc') {
+    filtered = [...filtered].sort((a, b) => getEffectivePrice(a) - getEffectivePrice(b));
+  } else if (activeSort === 'price_desc') {
+    filtered = [...filtered].sort((a, b) => getEffectivePrice(b) - getEffectivePrice(a));
+  } else if (activeSort === 'promo') {
+    filtered = [...filtered].sort((a, b) => {
+      const aPromo = a.promoPrice && a.promoPrice < a.price ? 1 : 0;
+      const bPromo = b.promoPrice && b.promoPrice < b.price ? 1 : 0;
+      return bPromo - aPromo;
+    });
+  }
 
   if (headingEl) {
     headingEl.innerHTML =
       activeCategory === 'Todas'
         ? `CATÁLOGO <span>COMPLETO</span>`
-        : `CATEGORIA: <span>${activeCategory.toUpperCase()}</span>`;
+        : `CATEGORIA: <span>${esc(activeCategory.toUpperCase())}</span>`;
   }
 
   if (countEl) {
@@ -101,7 +142,7 @@ function renderProducts() {
       return `
         <article class="product-card">
           <div class="product-image-wrap">
-            <img src="${product.image}" alt="${product.name}" loading="lazy" />
+            <img src="${esc(product.image)}" alt="${esc(product.name)}" loading="lazy" />
             <div class="product-badges">
               ${hasPromo ? `<span class="badge-promo">Oferta</span>` : ''}
               ${product.customizable ? `<span class="badge-custom">Personalizável</span>` : ''}
@@ -110,11 +151,11 @@ function renderProducts() {
           </div>
 
           <div class="product-info">
-            <span class="product-category">${product.category}</span>
-            <h3 class="product-title">${product.name}</h3>
+            <span class="product-category">${esc(product.category)}</span>
+            <h3 class="product-title">${esc(product.name)}</h3>
 
             <div class="product-sizes-preview">
-              ${product.sizes.map((s) => `<span class="size-chip">${s}</span>`).join('')}
+              ${product.sizes.map((s) => `<span class="size-chip">${esc(s)}</span>`).join('')}
             </div>
 
             <div class="product-price-box">
@@ -127,7 +168,7 @@ function renderProducts() {
               type="button"
               class="btn-buy-card"
               ${!isAvailable ? 'disabled' : ''}
-              onclick="openProductModal(${product.id})"
+              onclick="openProductModal(${Number(product.id)})"
             >
               ${isAvailable ? 'Escolher Tamanho e Comprar' : 'Indisponível no Momento'}
             </button>
@@ -143,6 +184,10 @@ function switchModalMainImage(imgUrl, thumbBtn) {
   if (mainImg) mainImg.src = imgUrl;
   document.querySelectorAll('.modal-thumb-btn').forEach((b) => (b.style.borderColor = 'var(--border-color)'));
   if (thumbBtn) thumbBtn.style.borderColor = 'var(--green-primary)';
+}
+
+function openSizeGuideModal() {
+  document.getElementById('sizeGuideModal')?.classList.add('open');
 }
 
 function openProductModal(productId) {
@@ -166,8 +211,8 @@ function openProductModal(productId) {
                 style="width: 58px; height: 58px; border-radius: 6px; overflow: hidden; border: 2px solid ${
                   idx === 0 ? 'var(--green-primary)' : 'var(--border-color)'
                 }; background: #101010; flex-shrink: 0;"
-                onclick="switchModalMainImage('${url}', this)">
-                <img src="${url}" alt="Foto ${idx + 1}" style="width: 100%; height: 100%; object-fit: cover;" />
+                onclick="switchModalMainImage('${esc(url)}', this)">
+                <img src="${esc(url)}" alt="Foto ${idx + 1}" style="width: 100%; height: 100%; object-fit: cover;" />
               </button>
             `
             )
@@ -179,30 +224,33 @@ function openProductModal(productId) {
   modalBody.innerHTML = `
     <div>
       <div class="modal-img-box">
-        <img id="modalMainImage" src="${photos[0]}" alt="${product.name}" />
+        <img id="modalMainImage" src="${esc(photos[0])}" alt="${esc(product.name)}" />
       </div>
       ${thumbsHtml}
     </div>
 
     <div>
-      <span class="product-category">${product.category}</span>
-      <h2 style="font-size: 1.7rem; margin: 4px 0 10px; line-height: 1.15;">${product.name}</h2>
-      <p style="color: var(--text-secondary); font-size: 0.9rem; margin-bottom: 16px;">${product.description}</p>
+      <span class="product-category">${esc(product.category)}</span>
+      <h2 style="font-size: 1.7rem; margin: 4px 0 10px; line-height: 1.15;">${esc(product.name)}</h2>
+      <p style="color: var(--text-secondary); font-size: 0.9rem; margin-bottom: 16px;">${esc(product.description)}</p>
 
       <div style="margin-bottom: 16px;">
         ${hasPromo ? `<span class="price-old">${formatCurrency(product.price)}</span>` : ''}
         <span class="price-current" style="font-size: 1.75rem;">${formatCurrency(finalPrice)}</span>
-        <span style="display: block; font-size: 0.78rem; color: var(--green-primary);">Estoque disponível: ${product.stock} unidades</span>
+        <span style="display: block; font-size: 0.78rem; color: var(--green-primary);">Estoque disponível: ${Number(product.stock)} unidades</span>
       </div>
 
       <div>
-        <strong style="font-size: 0.85rem; color: var(--text-secondary);">1. SELECIONE O TAMANHO:</strong>
+        <div style="display: flex; justify-content: space-between; align-items: center;">
+          <strong style="font-size: 0.85rem; color: var(--text-secondary);">1. SELECIONE O TAMANHO:</strong>
+          <button type="button" class="size-guide-btn" onclick="openSizeGuideModal()">📏 Ver Guia de Medidas</button>
+        </div>
         <div class="size-selector" id="modalSizeSelector">
           ${product.sizes
             .map(
               (size, idx) => `
-              <button type="button" class="size-btn ${idx === 0 ? 'selected' : ''}" onclick="selectModalSize('${size}', this)">
-                ${size}
+              <button type="button" class="size-btn ${idx === 0 ? 'selected' : ''}" onclick="selectModalSize('${esc(size)}', this)">
+                ${esc(size)}
               </button>
             `
             )
@@ -298,11 +346,20 @@ document.addEventListener('DOMContentLoaded', () => {
   bindCategoryButtons();
   loadCategories();
   loadProducts();
+  syncStoreInfo();
 
   const searchInput = document.getElementById('searchInput');
   if (searchInput) {
     searchInput.addEventListener('input', (e) => {
       searchTerm = e.target.value;
+      renderProducts();
+    });
+  }
+
+  const sortSelect = document.getElementById('sortSelect');
+  if (sortSelect) {
+    sortSelect.addEventListener('change', (e) => {
+      activeSort = e.target.value;
       renderProducts();
     });
   }
@@ -315,6 +372,17 @@ document.addEventListener('DOMContentLoaded', () => {
   if (modalOverlay) {
     modalOverlay.addEventListener('click', (e) => {
       if (e.target === modalOverlay) modalOverlay.classList.remove('open');
+    });
+  }
+
+  const openSizeBtn = document.getElementById('openSizeGuideBtn');
+  const closeSizeBtn = document.getElementById('closeSizeGuideModal');
+  const sizeModal = document.getElementById('sizeGuideModal');
+  if (openSizeBtn) openSizeBtn.addEventListener('click', openSizeGuideModal);
+  if (closeSizeBtn) closeSizeBtn.addEventListener('click', () => sizeModal.classList.remove('open'));
+  if (sizeModal) {
+    sizeModal.addEventListener('click', (e) => {
+      if (e.target === sizeModal) sizeModal.classList.remove('open');
     });
   }
 });

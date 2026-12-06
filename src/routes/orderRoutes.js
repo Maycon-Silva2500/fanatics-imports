@@ -1,10 +1,12 @@
 /**
- * FANATICS IMPORTS — API REST DE PEDIDOS, CARRINHO E RASTREAMENTO SEGURO
+ * FANATICS IMPORTS — API REST DE PEDIDOS, CUPONS, FRETE E RASTREAMENTO SEGURO
  * Desenvolvido por Maycon Silva
  */
 
 const express = require('express');
 const { dbRun, dbGet, dbAll, runInTransaction } = require('../config/db');
+const { createPaymentForOrder } = require('../services/paymentService');
+const { notifyNewOrder } = require('../services/whatsappService');
 
 const router = express.Router();
 
@@ -26,6 +28,28 @@ function normalizeOrderCode(code) {
   return clean;
 }
 
+function isValidCPF(cpf) {
+  const digits = String(cpf || '').replace(/\D/g, '');
+  if (digits.length !== 11) return false;
+  if (/^(\d)\1{10}$/.test(digits)) return false;
+
+  let sum = 0;
+  for (let i = 0; i < 9; i++) {
+    sum += parseInt(digits.charAt(i), 10) * (10 - i);
+  }
+  let remainder = (sum * 10) % 11;
+  if (remainder === 10 || remainder === 11) remainder = 0;
+  if (remainder !== parseInt(digits.charAt(9), 10)) return false;
+
+  sum = 0;
+  for (let i = 0; i < 10; i++) {
+    sum += parseInt(digits.charAt(i), 10) * (11 - i);
+  }
+  remainder = (sum * 10) % 11;
+  if (remainder === 10 || remainder === 11) remainder = 0;
+  return remainder === parseInt(digits.charAt(10), 10);
+}
+
 function maskCustomerName(fullName) {
   const parts = String(fullName || '').trim().split(/\s+/);
   if (parts.length <= 1) return parts[0] || 'Cliente';
@@ -34,10 +58,104 @@ function maskCustomerName(fullName) {
   return `${first} ${lastInitial}.`;
 }
 
-// POST /api/orders — Cria um novo pedido com validação real de preço e estoque
+async function getShippingConfig() {
+  const rows = await dbAll(`SELECT key, value FROM settings WHERE key IN ('free_shipping_threshold', 'shipping_pac_cost', 'shipping_sedex_cost', 'store_name', 'store_instagram', 'whatsapp_destination_number')`);
+  const map = {};
+  rows.forEach((r) => {
+    map[r.key] = r.value;
+  });
+  return {
+    storeName: map.store_name || process.env.STORE_NAME || 'Fanatics Imports',
+    storeInstagram: map.store_instagram || process.env.STORE_INSTAGRAM || '@Fanatics.imports_ofc',
+    whatsappNumber: String(map.whatsapp_destination_number || process.env.WHATSAPP_DESTINATION_NUMBER || '').replace(/\D/g, ''),
+    freeShippingThreshold: Number(map.free_shipping_threshold || 299.9),
+    pacCost: Number(map.shipping_pac_cost || 19.9),
+    sedexCost: Number(map.shipping_sedex_cost || 34.9)
+  };
+}
+
+function calculateShippingCost(shippingMethod, subtotal, cfg) {
+  const method = String(shippingMethod || 'PAC').toUpperCase();
+  if (method === 'RETIRADA') {
+    return { method: 'Retirada / Combinar no WhatsApp', cost: 0 };
+  }
+  if (method === 'SEDEX') {
+    return { method: 'SEDEX Expresso (2 a 4 dias úteis)', cost: cfg.sedexCost };
+  }
+  if (subtotal >= cfg.freeShippingThreshold) {
+    return { method: 'Frete Grátis (Envio Nacional)', cost: 0 };
+  }
+  return { method: 'PAC Econômico (5 a 9 dias úteis)', cost: cfg.pacCost };
+}
+
+async function evaluateCoupon(rawCode, subtotal) {
+  const code = String(rawCode || '').trim().toUpperCase();
+  if (!code) return null;
+
+  const coupon = await dbGet(`SELECT * FROM coupons WHERE UPPER(code) = ?`, [code]);
+  if (!coupon || !coupon.active) {
+    throw new Error('Cupom inválido ou inativo.');
+  }
+  if (coupon.expires_at && new Date(coupon.expires_at) < new Date()) {
+    throw new Error('Este cupom já expirou.');
+  }
+  if (coupon.max_uses > 0 && coupon.used_count >= coupon.max_uses) {
+    throw new Error('Este cupom atingiu o limite máximo de usos.');
+  }
+  if (subtotal < Number(coupon.min_order_value || 0)) {
+    throw new Error(
+      `Este cupom exige pedido mínimo de R$ ${Number(coupon.min_order_value).toFixed(2).replace('.', ',')}.`
+    );
+  }
+
+  let discount = 0;
+  if (coupon.discount_type === 'percent') {
+    discount = Number(((subtotal * Number(coupon.discount_value)) / 100).toFixed(2));
+  } else {
+    discount = Number(Math.min(subtotal, Number(coupon.discount_value)).toFixed(2));
+  }
+
+  return {
+    id: coupon.id,
+    code: coupon.code,
+    discountType: coupon.discount_type,
+    discountValue: Number(coupon.discount_value),
+    discountAmount: discount
+  };
+}
+
+// GET /api/store-info — Configurações públicas da loja (frete, nome, Instagram, WhatsApp)
+router.get('/store-info', async (req, res) => {
+  try {
+    const cfg = await getShippingConfig();
+    res.json(cfg);
+  } catch (err) {
+    res.status(500).json({ error: 'Erro ao carregar informações da loja.' });
+  }
+});
+
+// POST /api/coupons/validate — Valida cupom de desconto no checkout
+router.post('/coupons/validate', async (req, res) => {
+  try {
+    const { code, subtotal } = req.body;
+    const numericSubtotal = Number(subtotal || 0);
+    if (!code || numericSubtotal <= 0) {
+      return res.status(400).json({ error: 'Informe um código de cupom válido.' });
+    }
+    const result = await evaluateCoupon(code, numericSubtotal);
+    return res.json({
+      valid: true,
+      ...result
+    });
+  } catch (err) {
+    return res.status(400).json({ error: err.message || 'Cupom inválido.' });
+  }
+});
+
+// POST /api/orders — Cria pedido com validação real de CPF, preço, estoque, frete, cupom e pagamento
 router.post('/orders', async (req, res) => {
   try {
-    const { customer, address, paymentMethod, items } = req.body;
+    const { customer, address, paymentMethod, shippingMethod, couponCode, items } = req.body;
 
     if (!customer || !customer.name || customer.name.trim().length < 3) {
       return res.status(400).json({ error: 'Informe seu nome completo.' });
@@ -49,8 +167,8 @@ router.post('/orders', async (req, res) => {
     }
 
     const cpfDigits = String(customer.cpf || '').replace(/\D/g, '');
-    if (cpfDigits.length !== 11) {
-      return res.status(400).json({ error: 'Informe um CPF válido com 11 dígitos.' });
+    if (!isValidCPF(cpfDigits)) {
+      return res.status(400).json({ error: 'Informe um CPF válido (os dígitos verificadores não conferem).' });
     }
 
     if (
@@ -73,8 +191,10 @@ router.post('/orders', async (req, res) => {
       return res.status(400).json({ error: 'Seu carrinho está vazio.' });
     }
 
+    const shippingCfg = await getShippingConfig();
+
     const createdOrder = await runInTransaction(async () => {
-      let calculatedTotal = 0;
+      let calculatedSubtotal = 0;
       const validatedItems = [];
       const requestedStockByProduct = new Map();
 
@@ -116,7 +236,7 @@ router.post('/orders', async (req, res) => {
           Number(product.promo_price) < Number(product.price);
         const unitPrice = hasPromo ? Number(product.promo_price) : Number(product.price);
         const itemTotal = Number((unitPrice * qty).toFixed(2));
-        calculatedTotal = Number((calculatedTotal + itemTotal).toFixed(2));
+        calculatedSubtotal = Number((calculatedSubtotal + itemTotal).toFixed(2));
 
         const allowCustom = Boolean(product.customizable);
         const customName = allowCustom ? String(rawItem.customName || '').trim().toUpperCase().slice(0, 20) : '';
@@ -136,6 +256,17 @@ router.post('/orders', async (req, res) => {
           total_price: itemTotal
         });
       }
+
+      // Valida cupom (se informado)
+      let appliedCoupon = null;
+      if (couponCode && String(couponCode).trim() !== '') {
+        appliedCoupon = await evaluateCoupon(couponCode, calculatedSubtotal);
+        await dbRun(`UPDATE coupons SET used_count = used_count + 1 WHERE id = ?`, [appliedCoupon.id]);
+      }
+
+      const discountAmount = appliedCoupon ? appliedCoupon.discountAmount : 0;
+      const shippingInfo = calculateShippingCost(shippingMethod, calculatedSubtotal - discountAmount, shippingCfg);
+      const calculatedTotal = Number(Math.max(1, calculatedSubtotal - discountAmount + shippingInfo.cost).toFixed(2));
 
       // Cadastra ou atualiza cliente
       let customerId = null;
@@ -163,8 +294,8 @@ router.post('/orders', async (req, res) => {
         `INSERT INTO orders (
           code, customer_id, customer_name, customer_phone, phone_normalized, customer_email, customer_cpf,
           address_zip, address_street, address_number, address_complement, address_neighborhood, address_city, address_state,
-          payment_method, payment_status, order_status, subtotal, total
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'Aguardando pagamento', 'Pedido recebido', ?, ?)`,
+          payment_method, payment_status, order_status, subtotal, shipping_method, shipping_cost, coupon_code, discount_amount, total
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'Aguardando pagamento', 'Pedido recebido', ?, ?, ?, ?, ?, ?)`,
         [
           orderCode,
           customerId,
@@ -181,7 +312,11 @@ router.post('/orders', async (req, res) => {
           address.city.trim(),
           address.state.trim().toUpperCase(),
           paymentMethod,
-          calculatedTotal,
+          calculatedSubtotal,
+          shippingInfo.method,
+          shippingInfo.cost,
+          appliedCoupon ? appliedCoupon.code : null,
+          discountAmount,
           calculatedTotal
         ]
       );
@@ -226,7 +361,9 @@ router.post('/orders', async (req, res) => {
         code: orderCode,
         customer: {
           name: customer.name.trim(),
-          phone: customer.phone.trim()
+          phone: customer.phone.trim(),
+          email: (customer.email || '').trim(),
+          cpf: cpfDigits
         },
         address: {
           street: address.street.trim(),
@@ -239,6 +376,11 @@ router.post('/orders', async (req, res) => {
         paymentMethod,
         paymentStatus: 'Aguardando pagamento',
         orderStatus: 'Pedido recebido',
+        subtotal: calculatedSubtotal,
+        shippingMethod: shippingInfo.method,
+        shippingCost: shippingInfo.cost,
+        couponCode: appliedCoupon ? appliedCoupon.code : null,
+        discountAmount,
         total: calculatedTotal,
         items: validatedItems.map((i) => ({
           name: i.product_name,
@@ -254,7 +396,25 @@ router.post('/orders', async (req, res) => {
       };
     });
 
-    return res.status(201).json(createdOrder);
+    // Gera cobrança (PIX QR Code/Copia e Cola ou Checkout Pro / Modo Demo)
+    let payment = null;
+    try {
+      payment = await createPaymentForOrder(createdOrder);
+    } catch (payErr) {
+      console.error('[ERRO AO GERAR COBRANÇA]:', payErr.message);
+    }
+
+    // Dispara notificação WhatsApp (Cloud API ou Log Local) sem travar a resposta
+    notifyNewOrder(createdOrder).catch((err) => console.error('[WHATSAPP NEW ORDER ERRO]:', err.message));
+
+    return res.status(201).json({
+      ...createdOrder,
+      customer: {
+        name: createdOrder.customer.name,
+        phone: createdOrder.customer.phone
+      },
+      payment
+    });
   } catch (err) {
     console.error('[ERRO POST /api/orders]:', err.message);
     return res.status(400).json({ error: err.message || 'Não foi possível finalizar o pedido.' });
@@ -273,7 +433,8 @@ router.post('/orders/track', async (req, res) => {
 
     const order = await dbGet(
       `SELECT id, code, customer_name, phone_normalized, address_city, address_state,
-              payment_method, payment_status, order_status, total, created_at
+              payment_method, payment_status, order_status, subtotal, shipping_method, shipping_cost,
+              coupon_code, discount_amount, tracking_code, total, created_at
        FROM orders
        WHERE UPPER(code) = ? AND phone_normalized = ?`,
       [code, phoneNormalized]
@@ -299,6 +460,12 @@ router.post('/orders/track', async (req, res) => {
       paymentMethod: order.payment_method,
       paymentStatus: order.payment_status,
       orderStatus: order.order_status,
+      subtotal: Number(order.subtotal || order.total),
+      shippingMethod: order.shipping_method || 'Envio Nacional',
+      shippingCost: Number(order.shipping_cost || 0),
+      couponCode: order.coupon_code || null,
+      discountAmount: Number(order.discount_amount || 0),
+      trackingCode: order.tracking_code || null,
       total: Number(order.total),
       createdAt: order.created_at,
       items: items.map((item) => ({

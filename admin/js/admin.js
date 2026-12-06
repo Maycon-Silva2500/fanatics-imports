@@ -20,6 +20,15 @@ function authHeaders(extra = {}) {
   };
 }
 
+function escHtml(str) {
+  return String(str ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
 function formatBRL(val) {
   return Number(val || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
 }
@@ -284,8 +293,8 @@ function openOrderDetail(orderId) {
       (i) => `
       <div style="padding: 8px 0; border-bottom: 1px solid var(--border-color); display: flex; justify-content: space-between; gap: 10px;">
         <div>
-          <strong>${i.quantity}x ${i.name}</strong> — Tamanho: <strong>${i.size}</strong>
-          ${i.customized ? `<div style="color:var(--green); font-size:0.82rem;">Personalização: ${i.customName} #${i.customNumber}</div>` : ''}
+          <strong>${Number(i.quantity)}x ${escHtml(i.name)}</strong> — Tamanho: <strong>${escHtml(i.size)}</strong>
+          ${i.customized ? `<div style="color:var(--green); font-size:0.82rem;">Personalização: ${escHtml(i.customName)} #${escHtml(i.customNumber)}</div>` : ''}
         </div>
         <strong>${formatBRL(i.totalPrice)}</strong>
       </div>
@@ -294,17 +303,19 @@ function openOrderDetail(orderId) {
     .join('');
 
   document.getElementById('orderDetailContent').innerHTML = `
-    <h2 style="color:var(--green); margin-bottom:4px;">PEDIDO ${o.code}</h2>
-    <p style="font-size:0.82rem; color:var(--text-sub); margin-bottom:16px;">Registrado em: ${formatDateTime(o.createdAt)}</p>
+    <h2 style="color:var(--green); margin-bottom:4px;">PEDIDO ${escHtml(o.code)}</h2>
+    <p style="font-size:0.82rem; color:var(--text-sub); margin-bottom:16px;">Registrado em: ${escHtml(formatDateTime(o.createdAt))}</p>
 
     <div style="background:var(--bg-dark); padding:14px; border-radius:8px; border:1px solid var(--border-color); margin-bottom:14px; font-size:0.88rem;">
-      <p><strong>Cliente:</strong> ${o.customer.name}</p>
-      <p><strong>Telefone / WhatsApp:</strong> ${o.customer.phone}</p>
-      <p><strong>CPF:</strong> ${o.customer.cpf || '-'} | <strong>E-mail:</strong> ${o.customer.email || '-'}</p>
+      <p><strong>Cliente:</strong> ${escHtml(o.customer.name)}</p>
+      <p><strong>Telefone / WhatsApp:</strong> ${escHtml(o.customer.phone)}</p>
+      <p><strong>CPF:</strong> ${escHtml(o.customer.cpf || '-')} | <strong>E-mail:</strong> ${escHtml(o.customer.email || '-')}</p>
       <p style="margin-top:8px;"><strong>Endereço de Entrega:</strong><br/>
-        ${o.address.street}, ${o.address.number} ${o.address.complement ? `(${o.address.complement})` : ''}<br/>
-        ${o.address.neighborhood} — ${o.address.city}/${o.address.state} — CEP: ${o.address.zip}
+        ${escHtml(o.address.street)}, ${escHtml(o.address.number)} ${o.address.complement ? `(${escHtml(o.address.complement)})` : ''}<br/>
+        ${escHtml(o.address.neighborhood)} — ${escHtml(o.address.city)}/${escHtml(o.address.state)} — CEP: ${escHtml(o.address.zip)}
       </p>
+      <p style="margin-top:6px;"><strong>Envio:</strong> ${escHtml(o.shippingMethod || 'PAC')} (${Number(o.shippingCost || 0) === 0 ? 'Grátis' : formatBRL(o.shippingCost)})</p>
+      ${o.couponCode ? `<p><strong>Cupom:</strong> ${escHtml(o.couponCode)} (-${formatBRL(o.discountAmount)})</p>` : ''}
     </div>
 
     <div style="margin-bottom:14px;">
@@ -316,17 +327,21 @@ function openOrderDetail(orderId) {
       </div>
     </div>
 
-    <div style="display:flex; gap:12px; align-items:end; flex-wrap:wrap; background:var(--bg-dark); padding:12px; border-radius:8px;">
-      <div style="flex:1; min-width: 200px;">
-        <label style="font-size:0.76rem; color:var(--text-sub); display:block; margin-bottom:4px;">Situação do Pagamento (${o.paymentMethod}):</label>
+    <div style="display:flex; flex-direction:column; gap:12px; background:var(--bg-dark); padding:12px; border-radius:8px;">
+      <div>
+        <label style="font-size:0.76rem; color:var(--text-sub); display:block; margin-bottom:4px;">Situação do Pagamento (${escHtml(o.paymentMethod)}):</label>
         <select id="modalPaymentStatusSelect" class="form-control" style="width:100%;">
           ${['Aguardando pagamento', 'Pagamento aprovado', 'Recusado', 'Estornado']
             .map((ps) => `<option value="${ps}" ${o.paymentStatus === ps ? 'selected' : ''}>${ps}</option>`)
             .join('')}
         </select>
       </div>
-      <button type="button" class="btn-primary" style="width: 100%;" onclick="saveModalPaymentStatus(${o.id})">
-        Salvar Pagamento
+      <div>
+        <label style="font-size:0.76rem; color:var(--text-sub); display:block; margin-bottom:4px;">Código de Rastreio (Correios / Transportadora):</label>
+        <input type="text" id="modalTrackingCodeInput" class="form-control" style="width:100%; text-transform:uppercase;" placeholder="Ex: BR123456789BR" value="${escHtml(o.trackingCode || '')}" />
+      </div>
+      <button type="button" class="btn-primary" style="width: 100%;" onclick="saveModalPaymentStatus(${Number(o.id)})">
+        Salvar Pagamento e Rastreio
       </button>
     </div>
   `;
@@ -336,10 +351,11 @@ function openOrderDetail(orderId) {
 
 async function saveModalPaymentStatus(orderId) {
   const paymentStatus = document.getElementById('modalPaymentStatusSelect').value;
+  const trackingCode = document.getElementById('modalTrackingCodeInput')?.value.trim() || '';
   const res = await apiFetch(`/api/admin/orders/${orderId}/status`, {
     method: 'PATCH',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ paymentStatus })
+    body: JSON.stringify({ paymentStatus, trackingCode })
   });
   const data = await res.json();
   if (res.ok) {
@@ -694,24 +710,29 @@ function exportReportToCSV() {
 }
 
 // ============================================================================
-// 9. CONFIGURAÇÕES & BACKUPS
+// 9. CONFIGURAÇÕES, FRETE, CUPONS, WHATSAPP LOGS & BACKUPS
 // ============================================================================
 async function loadSettingsAndBackups() {
-  const [cfgRes, dbRes] = await Promise.all([
+  const [cfgRes, dbRes, cpRes, waRes] = await Promise.all([
     apiFetch('/api/admin/settings'),
-    apiFetch('/api/admin/database/stats')
+    apiFetch('/api/admin/database/stats'),
+    apiFetch('/api/admin/coupons'),
+    apiFetch('/api/admin/whatsapp/logs')
   ]);
 
   if (cfgRes.ok) {
     const cfg = await cfgRes.json();
     document.getElementById('cfgStoreName').value = cfg.store_name;
     document.getElementById('cfgStoreInstagram').value = cfg.store_instagram;
+    document.getElementById('cfgFreeShipping').value = cfg.free_shipping_threshold ?? 299.9;
+    document.getElementById('cfgPacCost').value = cfg.shipping_pac_cost ?? 19.9;
+    document.getElementById('cfgSedexCost').value = cfg.shipping_sedex_cost ?? 34.9;
     document.getElementById('cfgWhatsappEnabled').checked = cfg.whatsapp_enabled;
     document.getElementById('cfgWhatsappPhoneId').value = cfg.whatsapp_phone_number_id;
     document.getElementById('cfgWhatsappDest').value = cfg.whatsapp_destination_number;
     document.getElementById('cfgTokenStatus').textContent = cfg.whatsapp_api_token_configured
-      ? 'Status: Token já configurado no servidor.'
-      : 'Status: Nenhum token configurado ainda (será usado na Etapa 7).';
+      ? 'Status: Token WhatsApp Cloud API configurado no servidor.'
+      : 'Status: Modo Log Local ativo (todas as notificações são registradas na tabela abaixo).';
   }
 
   if (dbRes.ok) {
@@ -722,10 +743,10 @@ async function loadSettingsAndBackups() {
       .map(
         (b) => `
         <tr>
-          <td style="font-size:0.8rem;">${b.filename}</td>
-          <td>${b.sizeKB} KB</td>
+          <td style="font-size:0.8rem;">${escHtml(b.filename)}</td>
+          <td>${escHtml(b.sizeKB)} KB</td>
           <td>
-            <button type="button" class="btn-secondary" style="padding:4px 10px; min-height:34px; font-size:0.76rem;" onclick="downloadBackup('${b.filename}')">
+            <button type="button" class="btn-secondary" style="padding:4px 10px; min-height:34px; font-size:0.76rem;" onclick="downloadBackup('${escHtml(b.filename)}')">
               Baixar
             </button>
           </td>
@@ -733,6 +754,83 @@ async function loadSettingsAndBackups() {
       `
       )
       .join('');
+  }
+
+  if (cpRes.ok) {
+    const coupons = await cpRes.json();
+    const tbody = document.getElementById('couponsTableBody');
+    if (tbody) {
+      tbody.innerHTML =
+        coupons.length === 0
+          ? `<tr><td colspan="5" style="color:var(--text-sub); text-align:center;">Nenhum cupom cadastrado.</td></tr>`
+          : coupons
+              .map(
+                (c) => `
+              <tr>
+                <td><strong style="color:var(--green);">${escHtml(c.code)}</strong></td>
+                <td>${c.discount_type === 'percent' ? `${Number(c.discount_value)}%` : formatBRL(c.discount_value)}</td>
+                <td>${Number(c.used_count || 0)}</td>
+                <td><span class="badge ${c.active ? 'badge-green' : 'badge-danger'}">${c.active ? 'Ativo' : 'Inativo'}</span></td>
+                <td style="display:flex; gap:6px;">
+                  <button type="button" class="btn-secondary" style="padding:4px 8px; font-size:0.74rem;" onclick="toggleCoupon(${Number(c.id)}, ${c.active ? 'false' : 'true'})">
+                    ${c.active ? 'Pausar' : 'Ativar'}
+                  </button>
+                  <button type="button" class="btn-danger" style="padding:4px 8px; font-size:0.74rem;" onclick="deleteCoupon(${Number(c.id)})">
+                    Excluir
+                  </button>
+                </td>
+              </tr>
+            `
+              )
+              .join('');
+    }
+  }
+
+  if (waRes.ok) {
+    const logs = await waRes.json();
+    const tbody = document.getElementById('whatsappLogsBody');
+    if (tbody) {
+      tbody.innerHTML =
+        logs.length === 0
+          ? `<tr><td colspan="4" style="color:var(--text-sub); text-align:center;">Nenhuma notificação registrada ainda.</td></tr>`
+          : logs
+              .map(
+                (l) => `
+              <tr>
+                <td><strong>${escHtml(l.orderCode || '-')}</strong></td>
+                <td style="font-size:0.8rem;">${escHtml(l.destinationPhone)}</td>
+                <td>
+                  <span class="badge ${l.status === 'sent' || l.status === 'logged' ? 'badge-green' : 'badge-danger'}">
+                    ${l.mode === 'cloud_api' ? 'Cloud API' : 'Log Local'} (${escHtml(l.status)})
+                  </span>
+                </td>
+                <td style="font-size:0.78rem; color:var(--text-sub);">${escHtml(formatDateTime(l.createdAt))}</td>
+              </tr>
+            `
+              )
+              .join('');
+    }
+  }
+}
+
+async function toggleCoupon(id, nextActive) {
+  const res = await apiFetch(`/api/admin/coupons/${id}`, {
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ active: nextActive })
+  });
+  if (res.ok) {
+    showAdminToast('Status do cupom atualizado!');
+    await loadSettingsAndBackups();
+  }
+}
+
+async function deleteCoupon(id) {
+  if (!confirm('Deseja excluir este cupom?')) return;
+  const res = await apiFetch(`/api/admin/coupons/${id}`, { method: 'DELETE' });
+  if (res.ok) {
+    showAdminToast('Cupom excluído!');
+    await loadSettingsAndBackups();
   }
 }
 
@@ -898,6 +996,9 @@ document.addEventListener('DOMContentLoaded', async () => {
     const payload = {
       store_name: document.getElementById('cfgStoreName').value,
       store_instagram: document.getElementById('cfgStoreInstagram').value,
+      free_shipping_threshold: document.getElementById('cfgFreeShipping').value,
+      shipping_pac_cost: document.getElementById('cfgPacCost').value,
+      shipping_sedex_cost: document.getElementById('cfgSedexCost').value,
       whatsapp_enabled: document.getElementById('cfgWhatsappEnabled').checked,
       whatsapp_api_token: document.getElementById('cfgWhatsappToken').value,
       whatsapp_phone_number_id: document.getElementById('cfgWhatsappPhoneId').value,
@@ -915,6 +1016,40 @@ document.addEventListener('DOMContentLoaded', async () => {
       await loadSettingsAndBackups();
     } else {
       showAdminToast(data.error || 'Erro ao salvar configurações.');
+    }
+  });
+
+  document.getElementById('testWhatsappBtn')?.addEventListener('click', async () => {
+    const res = await apiFetch('/api/admin/whatsapp/test', { method: 'POST' });
+    const data = await res.json();
+    if (res.ok) {
+      showAdminToast(data.message);
+      await loadSettingsAndBackups();
+    } else {
+      showAdminToast(data.error || 'Erro ao testar WhatsApp.');
+    }
+  });
+
+  document.getElementById('newCouponForm')?.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const payload = {
+      code: document.getElementById('cpCode').value.trim().toUpperCase(),
+      discountType: document.getElementById('cpType').value,
+      discountValue: document.getElementById('cpValue').value,
+      minOrderValue: document.getElementById('cpMinOrder').value
+    };
+    const res = await apiFetch('/api/admin/coupons', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload)
+    });
+    const data = await res.json();
+    if (res.ok) {
+      showAdminToast(data.message);
+      document.getElementById('newCouponForm').reset();
+      await loadSettingsAndBackups();
+    } else {
+      showAdminToast(data.error || 'Erro ao criar cupom.');
     }
   });
 

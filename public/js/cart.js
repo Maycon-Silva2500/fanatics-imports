@@ -1,9 +1,26 @@
 /**
- * FANATICS IMPORTS — GERENCIAMENTO DE CARRINHO E CHECKOUT INTEGRADO AO SQLITE
+ * FANATICS IMPORTS — CARRINHO, FRETE, CUPOM, VALIDAÇÃO CPF E PAGAMENTO PIX/CARTÃO
  * Desenvolvido por Maycon Silva
  */
 
 const CART_STORAGE_KEY = 'fanatics_imports_cart_v1';
+
+let storeShippingCfg = {
+  freeShippingThreshold: 299.9,
+  pacCost: 19.9,
+  sedexCost: 34.9
+};
+let appliedCoupon = null;
+let paymentPollingTimer = null;
+
+function escHtml(str) {
+  return String(str ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
 
 function formatCurrency(value) {
   return Number(value || 0).toLocaleString('pt-BR', {
@@ -20,6 +37,24 @@ function showToast(message) {
   setTimeout(() => {
     toast.classList.remove('show');
   }, 3500);
+}
+
+function isValidCPFClient(cpf) {
+  const digits = String(cpf || '').replace(/\D/g, '');
+  if (digits.length !== 11) return false;
+  if (/^(\d)\1{10}$/.test(digits)) return false;
+
+  let sum = 0;
+  for (let i = 0; i < 9; i++) sum += parseInt(digits.charAt(i), 10) * (10 - i);
+  let rem = (sum * 10) % 11;
+  if (rem === 10 || rem === 11) rem = 0;
+  if (rem !== parseInt(digits.charAt(9), 10)) return false;
+
+  sum = 0;
+  for (let i = 0; i < 10; i++) sum += parseInt(digits.charAt(i), 10) * (11 - i);
+  rem = (sum * 10) % 11;
+  if (rem === 10 || rem === 11) rem = 0;
+  return rem === parseInt(digits.charAt(10), 10);
 }
 
 function getCart() {
@@ -85,6 +120,36 @@ function getCartTotal(cart = getCart()) {
   return cart.reduce((acc, item) => acc + item.price * item.quantity, 0);
 }
 
+function getSelectedShippingMethod() {
+  return document.querySelector('input[name="shippingMethod"]:checked')?.value || 'PAC';
+}
+
+function computeCheckoutNumbers() {
+  const subtotal = getCartTotal();
+  let discount = 0;
+  if (appliedCoupon && subtotal > 0) {
+    if (appliedCoupon.discountType === 'percent') {
+      discount = Number(((subtotal * appliedCoupon.discountValue) / 100).toFixed(2));
+    } else {
+      discount = Number(Math.min(subtotal, appliedCoupon.discountValue).toFixed(2));
+    }
+  }
+  const afterDiscount = Math.max(0, subtotal - discount);
+  const method = getSelectedShippingMethod();
+  let shipping = 0;
+  if (subtotal > 0) {
+    if (method === 'RETIRADA') {
+      shipping = 0;
+    } else if (method === 'SEDEX') {
+      shipping = storeShippingCfg.sedexCost;
+    } else {
+      shipping = afterDiscount >= storeShippingCfg.freeShippingThreshold ? 0 : storeShippingCfg.pacCost;
+    }
+  }
+  const total = subtotal > 0 ? Number(Math.max(1, afterDiscount + shipping).toFixed(2)) : 0;
+  return { subtotal, discount, shipping, total, afterDiscount };
+}
+
 function openCartDrawer() {
   const drawer = document.getElementById('cartDrawer');
   const backdrop = document.getElementById('cartBackdrop');
@@ -128,13 +193,13 @@ function updateCartUI() {
         .map(
           (item) => `
           <div class="cart-item">
-            <img src="${item.image}" alt="${item.name}" />
+            <img src="${escHtml(item.image)}" alt="${escHtml(item.name)}" />
             <div class="cart-item-details">
-              <div class="cart-item-title">${item.name}</div>
-              <div class="cart-item-meta">Tamanho: <strong>${item.size}</strong></div>
+              <div class="cart-item-title">${escHtml(item.name)}</div>
+              <div class="cart-item-meta">Tamanho: <strong>${escHtml(item.size)}</strong></div>
               ${
                 item.customized
-                  ? `<div class="cart-item-meta" style="color: var(--green-primary);">Personalização: ${item.customName || '-'} #${item.customNumber || '-'}</div>`
+                  ? `<div class="cart-item-meta" style="color: var(--green-primary);">Personalização: ${escHtml(item.customName || '-')} #${escHtml(item.customNumber || '-')}</div>`
                   : ''
               }
               <div style="font-weight: 700; color: var(--green-primary); font-size: 0.92rem;">
@@ -142,11 +207,11 @@ function updateCartUI() {
               </div>
               <div class="cart-item-controls">
                 <div class="qty-box">
-                  <button type="button" onclick="updateItemQuantity('${item.key}', -1)">-</button>
-                  <span>${item.quantity}</span>
-                  <button type="button" onclick="updateItemQuantity('${item.key}', 1)">+</button>
+                  <button type="button" onclick="updateItemQuantity('${escHtml(item.key)}', -1)">-</button>
+                  <span>${Number(item.quantity)}</span>
+                  <button type="button" onclick="updateItemQuantity('${escHtml(item.key)}', 1)">+</button>
                 </div>
-                <button type="button" class="btn-remove-item" onclick="removeFromCart('${item.key}')">Remover</button>
+                <button type="button" class="btn-remove-item" onclick="removeFromCart('${escHtml(item.key)}')">Remover</button>
               </div>
             </div>
           </div>
@@ -158,11 +223,55 @@ function updateCartUI() {
 
   const summaryContainer = document.getElementById('checkoutSummaryItems');
   if (summaryContainer) {
+    const nums = computeCheckoutNumbers();
     const subtotalEl = document.getElementById('checkoutSubtotal');
+    const shippingEl = document.getElementById('checkoutShipping');
+    const discountRow = document.getElementById('checkoutDiscountRow');
+    const discountEl = document.getElementById('checkoutDiscount');
+    const couponTag = document.getElementById('appliedCouponTag');
     const checkoutTotalEl = document.getElementById('checkoutTotal');
 
-    if (subtotalEl) subtotalEl.textContent = formatCurrency(totalPrice);
-    if (checkoutTotalEl) checkoutTotalEl.textContent = formatCurrency(totalPrice);
+    if (subtotalEl) subtotalEl.textContent = formatCurrency(nums.subtotal);
+    if (shippingEl) {
+      shippingEl.textContent = nums.shipping === 0 && nums.subtotal > 0 ? 'Grátis' : formatCurrency(nums.shipping);
+      shippingEl.style.color = nums.shipping === 0 && nums.subtotal > 0 ? 'var(--green-primary)' : 'var(--text-primary)';
+    }
+    if (discountRow && discountEl && couponTag) {
+      if (appliedCoupon && nums.discount > 0) {
+        discountRow.style.display = 'flex';
+        couponTag.textContent = appliedCoupon.code;
+        discountEl.textContent = `-${formatCurrency(nums.discount)}`;
+      } else {
+        discountRow.style.display = 'none';
+      }
+    }
+    if (checkoutTotalEl) checkoutTotalEl.textContent = formatCurrency(nums.total);
+
+    // Atualiza etiqueta PAC / Frete Grátis
+    const pacTitle = document.getElementById('pacLabelTitle');
+    const pacPrice = document.getElementById('pacPriceText');
+    const sedexPrice = document.getElementById('sedexPriceText');
+    const freeHint = document.getElementById('freeShippingHint');
+
+    if (sedexPrice) sedexPrice.textContent = formatCurrency(storeShippingCfg.sedexCost);
+    if (pacTitle && pacPrice) {
+      if (nums.afterDiscount >= storeShippingCfg.freeShippingThreshold && nums.subtotal > 0) {
+        pacTitle.textContent = 'Frete Grátis (PAC)';
+        pacPrice.textContent = 'Grátis';
+        if (freeHint) freeHint.textContent = '✓ Parabéns! Você ganhou Frete Grátis no envio nacional.';
+      } else {
+        pacTitle.textContent = 'PAC Econômico';
+        pacPrice.textContent = formatCurrency(storeShippingCfg.pacCost);
+        const remaining = Math.max(0, storeShippingCfg.freeShippingThreshold - nums.afterDiscount);
+        if (freeHint && nums.subtotal > 0) {
+          freeHint.textContent = `Faltam ${formatCurrency(remaining)} para ganhar Frete Grátis (compras acima de ${formatCurrency(
+            storeShippingCfg.freeShippingThreshold
+          )}).`;
+        } else if (freeHint) {
+          freeHint.textContent = `Frete Grátis em compras acima de ${formatCurrency(storeShippingCfg.freeShippingThreshold)}.`;
+        }
+      }
+    }
 
     if (cart.length === 0) {
       summaryContainer.innerHTML = `<p style="color: var(--text-secondary); font-size: 0.9rem;">Nenhum produto no carrinho. <a href="/" style="color: var(--green-primary); text-decoration: underline;">Voltar à loja</a></p>`;
@@ -172,17 +281,180 @@ function updateCartUI() {
           (item) => `
           <div style="border-bottom: 1px solid var(--border-color); padding-bottom: 10px; font-size: 0.88rem;">
             <div style="display: flex; justify-content: space-between; font-weight: 700;">
-              <span>${item.quantity}x ${item.name}</span>
+              <span>${Number(item.quantity)}x ${escHtml(item.name)}</span>
               <span style="color: var(--green-primary);">${formatCurrency(item.price * item.quantity)}</span>
             </div>
             <div style="color: var(--text-secondary); font-size: 0.8rem;">
-              Tamanho: ${item.size} ${item.customized ? `| Personalização: ${item.customName} #${item.customNumber}` : ''}
+              Tamanho: ${escHtml(item.size)} ${item.customized ? `| Personalização: ${escHtml(item.customName)} #${escHtml(item.customNumber)}` : ''}
             </div>
           </div>
         `
         )
         .join('');
     }
+  }
+}
+
+async function loadShippingConfig() {
+  if (!document.getElementById('checkoutForm')) return;
+  try {
+    const res = await fetch('/api/store-info');
+    if (res.ok) {
+      const data = await res.json();
+      storeShippingCfg = {
+        freeShippingThreshold: Number(data.freeShippingThreshold ?? 299.9),
+        pacCost: Number(data.pacCost ?? 19.9),
+        sedexCost: Number(data.sedexCost ?? 34.9)
+      };
+      updateCartUI();
+    }
+  } catch {}
+}
+
+function copyPixCode(code) {
+  if (navigator.clipboard) {
+    navigator.clipboard.writeText(code).then(() => showToast('Código PIX copiado com sucesso!'));
+  } else {
+    showToast('Copie o código PIX manualmente.');
+  }
+}
+
+async function simulateDemoPayment(orderCode) {
+  const btn = document.getElementById('simulateApproveBtn');
+  if (btn) {
+    btn.disabled = true;
+    btn.textContent = 'Confirmando pagamento...';
+  }
+  try {
+    const res = await fetch('/api/payments/simulate-approve', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ orderCode })
+    });
+    const data = await res.json();
+    if (res.ok) {
+      showToast(data.message || 'Pagamento aprovado!');
+      renderApprovedPaymentBanner();
+      if (paymentPollingTimer) clearInterval(paymentPollingTimer);
+    } else {
+      showToast(data.error || 'Não foi possível aprovar.');
+      if (btn) {
+        btn.disabled = false;
+        btn.textContent = 'Simular Aprovação do Pagamento (Modo Teste)';
+      }
+    }
+  } catch {
+    showToast('Erro ao comunicar com o servidor.');
+  }
+}
+
+function renderApprovedPaymentBanner() {
+  const container = document.getElementById('paymentActionContainer');
+  if (container) {
+    container.innerHTML = `
+      <div class="payment-approved-banner">
+        ✅ PAGAMENTO APROVADO COM SUCESSO! Seu pedido já entrou na fila de preparação da Fanatics Imports.
+      </div>
+    `;
+  }
+  const payStatusSpan = document.getElementById('summaryPaymentStatus');
+  const orderStatusSpan = document.getElementById('summaryOrderStatus');
+  if (payStatusSpan) {
+    payStatusSpan.textContent = 'Pagamento aprovado';
+    payStatusSpan.style.color = 'var(--green-primary)';
+  }
+  if (orderStatusSpan) {
+    orderStatusSpan.textContent = 'Pagamento aprovado';
+  }
+}
+
+function startPaymentPolling(orderCode) {
+  if (paymentPollingTimer) clearInterval(paymentPollingTimer);
+  paymentPollingTimer = setInterval(async () => {
+    try {
+      const res = await fetch(`/api/payments/status/${encodeURIComponent(orderCode)}`);
+      if (!res.ok) return;
+      const data = await res.json();
+      if (data.paymentStatus === 'Pagamento aprovado') {
+        clearInterval(paymentPollingTimer);
+        renderApprovedPaymentBanner();
+        showToast('Pagamento confirmado em tempo real!');
+      }
+    } catch {}
+  }, 5000);
+}
+
+function renderPaymentActionBox(orderData) {
+  const container = document.getElementById('paymentActionContainer');
+  if (!container || !orderData.payment) return;
+
+  const p = orderData.payment;
+  if (orderData.paymentMethod === 'PIX') {
+    container.innerHTML = `
+      <div class="pix-payment-box">
+        <strong style="color: var(--green-primary); font-size: 1.05rem;">
+          ⚡ PAGUE AGORA COM PIX (${formatCurrency(orderData.total)})
+        </strong>
+        <p style="font-size: 0.82rem; color: var(--text-secondary); margin-top: 4px;">
+          Escaneie o QR Code no aplicativo do seu banco ou use o botão Copia e Cola abaixo.
+          ${p.isDemo ? '<br/><span style="color: var(--warning);">Modo Demonstração Local ativo (configure MP_ACCESS_TOKEN no .env para PIX real).</span>' : ''}
+        </p>
+        ${p.pixQrCodeBase64 ? `<img src="${escHtml(p.pixQrCodeBase64)}" alt="QR Code PIX" class="pix-qr-img" />` : ''}
+        ${
+          p.pixQrCode
+            ? `<div class="pix-code-box">${escHtml(p.pixQrCode)}</div>
+               <div style="display: flex; gap: 10px; justify-content: center; flex-wrap: wrap;">
+                 <button type="button" class="btn-primary" onclick="copyPixCode('${escHtml(p.pixQrCode)}')">
+                   📋 Copiar Código PIX
+                 </button>
+                 ${
+                   p.isDemo
+                     ? `<button type="button" id="simulateApproveBtn" class="btn-outline" onclick="simulateDemoPayment('${escHtml(orderData.code)}')">
+                          ✓ Simular Aprovação (Modo Teste)
+                        </button>`
+                     : ''
+                 }
+               </div>`
+            : ''
+        }
+        <p style="font-size: 0.76rem; color: var(--text-muted); margin-top: 12px;">
+          Verificando confirmação do pagamento automaticamente...
+        </p>
+      </div>
+    `;
+    startPaymentPolling(orderData.code);
+  } else {
+    container.innerHTML = `
+      <div class="pix-payment-box">
+        <strong style="color: var(--green-primary); font-size: 1.05rem;">
+          💳 PAGAMENTO VIA ${escHtml(orderData.paymentMethod.toUpperCase())} (${formatCurrency(orderData.total)})
+        </strong>
+        <p style="font-size: 0.84rem; color: var(--text-secondary); margin: 8px 0 14px;">
+          ${
+            p.ticketUrl
+              ? 'Clique no botão abaixo para concluir o pagamento no ambiente seguro do Mercado Pago.'
+              : 'Modo Demonstração Local ativo (configure MP_ACCESS_TOKEN no .env para Checkout Pro real).'
+          }
+        </p>
+        <div style="display: flex; gap: 10px; justify-content: center; flex-wrap: wrap;">
+          ${
+            p.ticketUrl
+              ? `<a href="${escHtml(p.ticketUrl)}" target="_blank" rel="noopener noreferrer" class="btn-primary">
+                   Pagar no Mercado Pago ↗
+                 </a>`
+              : ''
+          }
+          ${
+            p.isDemo
+              ? `<button type="button" id="simulateApproveBtn" class="btn-primary" onclick="simulateDemoPayment('${escHtml(orderData.code)}')">
+                   ✓ Simular Aprovação do Cartão (Modo Teste)
+                 </button>`
+              : ''
+          }
+        </div>
+      </div>
+    `;
+    startPaymentPolling(orderData.code);
   }
 }
 
@@ -247,6 +519,7 @@ function setupCheckoutMasks() {
 document.addEventListener('DOMContentLoaded', () => {
   updateCartUI();
   setupCheckoutMasks();
+  loadShippingConfig();
 
   const openBtn = document.getElementById('openCartBtn');
   const closeBtn = document.getElementById('closeCartBtn');
@@ -267,6 +540,17 @@ document.addEventListener('DOMContentLoaded', () => {
     });
   }
 
+  const shippingLabels = document.querySelectorAll('.shipping-option');
+  shippingLabels.forEach((label) => {
+    label.addEventListener('click', () => {
+      shippingLabels.forEach((l) => l.classList.remove('selected'));
+      label.classList.add('selected');
+      const radio = label.querySelector('input[type="radio"]');
+      if (radio) radio.checked = true;
+      updateCartUI();
+    });
+  });
+
   const paymentLabels = document.querySelectorAll('.payment-option');
   paymentLabels.forEach((label) => {
     label.addEventListener('click', () => {
@@ -276,6 +560,50 @@ document.addEventListener('DOMContentLoaded', () => {
       if (radio) radio.checked = true;
     });
   });
+
+  const applyCouponBtn = document.getElementById('applyCouponBtn');
+  if (applyCouponBtn) {
+    applyCouponBtn.addEventListener('click', async () => {
+      const code = (document.getElementById('couponCodeInput')?.value || '').trim().toUpperCase();
+      const feedback = document.getElementById('couponFeedback');
+      const subtotal = getCartTotal();
+
+      if (!code) {
+        appliedCoupon = null;
+        if (feedback) feedback.style.display = 'none';
+        updateCartUI();
+        return;
+      }
+
+      try {
+        const res = await fetch('/api/coupons/validate', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ code, subtotal })
+        });
+        const data = await res.json();
+        if (res.ok && data.valid) {
+          appliedCoupon = data;
+          if (feedback) {
+            feedback.style.display = 'block';
+            feedback.style.color = 'var(--green-primary)';
+            feedback.textContent = `✓ Cupom ${data.code} aplicado (-${formatCurrency(data.discountAmount)})!`;
+          }
+          showToast(`Cupom ${data.code} aplicado!`);
+        } else {
+          appliedCoupon = null;
+          if (feedback) {
+            feedback.style.display = 'block';
+            feedback.style.color = 'var(--danger)';
+            feedback.textContent = data.error || 'Cupom inválido.';
+          }
+        }
+        updateCartUI();
+      } catch {
+        showToast('Erro ao validar cupom.');
+      }
+    });
+  }
 
   const checkoutForm = document.getElementById('checkoutForm');
   if (checkoutForm) {
@@ -287,13 +615,21 @@ document.addEventListener('DOMContentLoaded', () => {
         return;
       }
 
+      const cpfValue = document.getElementById('customerCpf').value.trim();
+      if (!isValidCPFClient(cpfValue)) {
+        showToast('CPF inválido! Confira os dígitos digitados.');
+        document.getElementById('customerCpf').focus();
+        return;
+      }
+
       const paymentMethod = document.querySelector('input[name="paymentMethod"]:checked')?.value || 'PIX';
+      const shippingMethod = getSelectedShippingMethod();
       const orderPayload = {
         customer: {
           name: document.getElementById('customerName').value.trim(),
           phone: document.getElementById('customerPhone').value.trim(),
           email: document.getElementById('customerEmail').value.trim(),
-          cpf: document.getElementById('customerCpf').value.trim()
+          cpf: cpfValue
         },
         address: {
           zip: document.getElementById('addrZip').value.trim(),
@@ -304,13 +640,15 @@ document.addEventListener('DOMContentLoaded', () => {
           city: document.getElementById('addrCity').value.trim(),
           state: document.getElementById('addrState').value.trim().toUpperCase()
         },
+        shippingMethod,
+        couponCode: appliedCoupon ? appliedCoupon.code : '',
         paymentMethod,
         items: cart
       };
 
       const confirmBtn = document.getElementById('confirmOrderBtn');
       confirmBtn.disabled = true;
-      confirmBtn.textContent = 'Registrando pedido...';
+      confirmBtn.textContent = 'Gerando pedido e pagamento...';
 
       try {
         const res = await fetch('/api/orders', {
@@ -324,18 +662,19 @@ document.addEventListener('DOMContentLoaded', () => {
         if (!res.ok) {
           showToast(data.error || 'Não foi possível concluir o pedido.');
           confirmBtn.disabled = false;
-          confirmBtn.textContent = 'Confirmar Pedido';
+          confirmBtn.textContent = 'Confirmar Pedido e Gerar Pagamento';
           return;
         }
 
         localStorage.removeItem(CART_STORAGE_KEY);
+        appliedCoupon = null;
         updateCartUI();
 
         const itemsListHtml = data.items
           .map(
             (i) =>
-              `<div style="margin-top:4px; font-size:0.86rem;">• ${i.quantity}x <strong>${i.name}</strong> (Tam: ${i.size}) ${
-                i.customized ? `— Personalização: ${i.customName} #${i.customNumber}` : ''
+              `<div style="margin-top:4px; font-size:0.86rem;">• ${Number(i.quantity)}x <strong>${escHtml(i.name)}</strong> (Tam: ${escHtml(i.size)}) ${
+                i.customized ? `— Personalização: ${escHtml(i.customName)} #${escHtml(i.customNumber)}` : ''
               }</div>`
           )
           .join('');
@@ -343,13 +682,18 @@ document.addEventListener('DOMContentLoaded', () => {
         checkoutForm.style.display = 'none';
         const successBox = document.getElementById('orderSuccessBox');
         document.getElementById('generatedOrderCode').textContent = data.code;
+
+        renderPaymentActionBox(data);
+
         document.getElementById('orderSuccessSummary').innerHTML = `
-          <p><strong>Cliente:</strong> ${data.customer.name}</p>
-          <p><strong>Telefone:</strong> ${data.customer.phone}</p>
-          <p><strong>Entrega:</strong> ${data.address.street}, ${data.address.number} - ${data.address.neighborhood}, ${data.address.city}/${data.address.state}</p>
-          <p><strong>Forma de Pagamento:</strong> ${data.paymentMethod}</p>
-          <p><strong>Status do Pagamento:</strong> <span style="color: var(--warning); font-weight: 700;">${data.paymentStatus}</span></p>
-          <p><strong>Status do Pedido:</strong> <span style="color: var(--green-primary); font-weight: 700;">${data.orderStatus}</span></p>
+          <p><strong>Cliente:</strong> ${escHtml(data.customer.name)}</p>
+          <p><strong>Telefone:</strong> ${escHtml(data.customer.phone)}</p>
+          <p><strong>Entrega:</strong> ${escHtml(data.address.street)}, ${escHtml(data.address.number)} - ${escHtml(data.address.neighborhood)}, ${escHtml(data.address.city)}/${escHtml(data.address.state)}</p>
+          <p><strong>Envio:</strong> ${escHtml(data.shippingMethod)} (${Number(data.shippingCost) === 0 ? 'Grátis' : formatCurrency(data.shippingCost)})</p>
+          ${data.couponCode ? `<p><strong>Cupom aplicado:</strong> ${escHtml(data.couponCode)} (-${formatCurrency(data.discountAmount)})</p>` : ''}
+          <p><strong>Forma de Pagamento:</strong> ${escHtml(data.paymentMethod)}</p>
+          <p><strong>Status do Pagamento:</strong> <span id="summaryPaymentStatus" style="color: var(--warning); font-weight: 700;">${escHtml(data.paymentStatus)}</span></p>
+          <p><strong>Status do Pedido:</strong> <span id="summaryOrderStatus" style="color: var(--green-primary); font-weight: 700;">${escHtml(data.orderStatus)}</span></p>
           <div style="margin: 10px 0; padding-top: 10px; border-top: 1px solid var(--border-color);">
             <strong>Itens:</strong>
             ${itemsListHtml}
@@ -363,10 +707,11 @@ document.addEventListener('DOMContentLoaded', () => {
         }
 
         successBox.style.display = 'block';
+        window.scrollTo({ top: 0, behavior: 'smooth' });
       } catch {
         showToast('Erro de conexão com o servidor. Verifique se o Node.js está rodando.');
         confirmBtn.disabled = false;
-        confirmBtn.textContent = 'Confirmar Pedido';
+        confirmBtn.textContent = 'Confirmar Pedido e Gerar Pagamento';
       }
     });
   }

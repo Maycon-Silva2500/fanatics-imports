@@ -6,6 +6,11 @@
 const express = require('express');
 const { dbRun, dbGet, dbAll, runInTransaction } = require('../config/db');
 const { verifyAdminToken } = require('../middlewares/authMiddleware');
+const {
+  sendWhatsAppMessage,
+  notifyPaymentApproved,
+  notifyOrderStatusChanged
+} = require('../services/whatsappService');
 
 const router = express.Router();
 
@@ -196,6 +201,11 @@ router.get('/admin/orders', async (req, res) => {
       paymentStatus: o.payment_status,
       orderStatus: o.order_status,
       subtotal: Number(o.subtotal),
+      shippingMethod: o.shipping_method || 'PAC',
+      shippingCost: Number(o.shipping_cost || 0),
+      couponCode: o.coupon_code || null,
+      discountAmount: Number(o.discount_amount || 0),
+      trackingCode: o.tracking_code || '',
       total: Number(o.total),
       mpPaymentId: o.mp_payment_id,
       createdAt: o.created_at,
@@ -210,11 +220,11 @@ router.get('/admin/orders', async (req, res) => {
   }
 });
 
-// PATCH /api/admin/orders/:id/status — Atualiza status do pedido e/ou pagamento
+// PATCH /api/admin/orders/:id/status — Atualiza status do pedido, pagamento e código de rastreio
 router.patch('/admin/orders/:id/status', async (req, res) => {
   try {
     const orderId = parseInt(req.params.id, 10);
-    const { orderStatus, paymentStatus } = req.body;
+    const { orderStatus, paymentStatus, trackingCode } = req.body;
 
     const validOrderStatuses = [
       'Pedido recebido',
@@ -234,14 +244,22 @@ router.patch('/admin/orders/:id/status', async (req, res) => {
       return res.status(400).json({ error: 'Status de pagamento inválido.' });
     }
 
+    let previousStatus = null;
+    let previousPaymentStatus = null;
+
     const updated = await runInTransaction(async () => {
       const existing = await dbGet(`SELECT * FROM orders WHERE id = ?`, [orderId]);
       if (!existing) {
         throw new Error('Pedido não encontrado.');
       }
 
+      previousStatus = existing.order_status;
+      previousPaymentStatus = existing.payment_status;
+
       const nextOrderStatus = orderStatus || existing.order_status;
       let nextPaymentStatus = paymentStatus || existing.payment_status;
+      const nextTrackingCode =
+        trackingCode !== undefined ? String(trackingCode || '').trim().toUpperCase() : existing.tracking_code || '';
 
       // Sincroniza automaticamente se o admin avançar o pedido para "Pagamento aprovado"
       if (orderStatus === 'Pagamento aprovado' && !paymentStatus) {
@@ -262,17 +280,33 @@ router.patch('/admin/orders/:id/status', async (req, res) => {
       }
 
       await dbRun(
-        `UPDATE orders SET order_status = ?, payment_status = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?`,
-        [nextOrderStatus, nextPaymentStatus, orderId]
+        `UPDATE orders SET order_status = ?, payment_status = ?, tracking_code = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?`,
+        [nextOrderStatus, nextPaymentStatus, nextTrackingCode || null, orderId]
       );
+
+      // Sincroniza tabela de pagamentos se o admin aprovou manualmente
+      if (nextPaymentStatus === 'Pagamento aprovado' && previousPaymentStatus !== 'Pagamento aprovado') {
+        await dbRun(
+          `UPDATE payments SET status = 'approved', status_detail = 'admin_approved', updated_at = CURRENT_TIMESTAMP WHERE order_id = ?`,
+          [orderId]
+        );
+      }
 
       return dbGet(`SELECT * FROM orders WHERE id = ?`, [orderId]);
     });
 
+    // Dispara notificações automáticas via WhatsApp (ou Log Local)
+    if (updated.payment_status === 'Pagamento aprovado' && previousPaymentStatus !== 'Pagamento aprovado') {
+      notifyPaymentApproved(updated).catch((err) => console.error('[WHATSAPP ERRO]:', err.message));
+    } else if (updated.order_status !== previousStatus) {
+      notifyOrderStatusChanged(updated).catch((err) => console.error('[WHATSAPP ERRO]:', err.message));
+    }
+
     res.json({
       message: `Pedido ${updated.code} atualizado com sucesso!`,
       orderStatus: updated.order_status,
-      paymentStatus: updated.payment_status
+      paymentStatus: updated.payment_status,
+      trackingCode: updated.tracking_code || ''
     });
   } catch (err) {
     console.error('[ERRO PATCH /api/admin/orders/:id/status]:', err);
@@ -532,7 +566,7 @@ router.get('/admin/reports', async (req, res) => {
 });
 
 // ============================================================================
-// 8. CONFIGURAÇÕES — LOJA E CREDENCIAIS WHATSAPP CLOUD API
+// 8. CONFIGURAÇÕES — LOJA, FRETE E CREDENCIAIS WHATSAPP CLOUD API
 // ============================================================================
 router.get('/admin/settings', async (req, res) => {
   try {
@@ -549,6 +583,9 @@ router.get('/admin/settings', async (req, res) => {
       whatsapp_api_token_configured: Boolean(map.whatsapp_api_token || process.env.WHATSAPP_API_TOKEN),
       whatsapp_phone_number_id: map.whatsapp_phone_number_id || process.env.WHATSAPP_PHONE_NUMBER_ID || '',
       whatsapp_destination_number: map.whatsapp_destination_number || process.env.WHATSAPP_DESTINATION_NUMBER || '',
+      free_shipping_threshold: Number(map.free_shipping_threshold || 299.9),
+      shipping_pac_cost: Number(map.shipping_pac_cost || 19.9),
+      shipping_sedex_cost: Number(map.shipping_sedex_cost || 34.9),
       mercadopago_configured: Boolean(process.env.MP_ACCESS_TOKEN),
       webhook_base_url: process.env.WEBHOOK_BASE_URL || 'http://localhost:3000'
     });
@@ -565,7 +602,10 @@ router.put('/admin/settings', async (req, res) => {
       whatsapp_enabled,
       whatsapp_api_token,
       whatsapp_phone_number_id,
-      whatsapp_destination_number
+      whatsapp_destination_number,
+      free_shipping_threshold,
+      shipping_pac_cost,
+      shipping_sedex_cost
     } = req.body;
 
     const updates = [
@@ -575,6 +615,16 @@ router.put('/admin/settings', async (req, res) => {
       ['whatsapp_phone_number_id', String(whatsapp_phone_number_id || '').trim()],
       ['whatsapp_destination_number', String(whatsapp_destination_number || '').replace(/\D/g, '')]
     ];
+
+    if (free_shipping_threshold !== undefined && !isNaN(Number(free_shipping_threshold))) {
+      updates.push(['free_shipping_threshold', String(Math.max(0, Number(free_shipping_threshold)))]);
+    }
+    if (shipping_pac_cost !== undefined && !isNaN(Number(shipping_pac_cost))) {
+      updates.push(['shipping_pac_cost', String(Math.max(0, Number(shipping_pac_cost)))]);
+    }
+    if (shipping_sedex_cost !== undefined && !isNaN(Number(shipping_sedex_cost))) {
+      updates.push(['shipping_sedex_cost', String(Math.max(0, Number(shipping_sedex_cost)))]);
+    }
 
     // Só sobrescreve o token se o administrador digitou um novo valor
     if (whatsapp_api_token && whatsapp_api_token.trim() !== '') {
@@ -593,6 +643,104 @@ router.put('/admin/settings', async (req, res) => {
   } catch (err) {
     console.error('[ERRO PUT /api/admin/settings]:', err);
     res.status(500).json({ error: 'Erro ao salvar configurações.' });
+  }
+});
+
+// ============================================================================
+// 9. WHATSAPP — HISTÓRICO DE LOGS E ENVIO DE TESTE
+// ============================================================================
+router.get('/admin/whatsapp/logs', async (req, res) => {
+  try {
+    const logs = await dbAll(`
+      SELECT id, order_code as orderCode, destination_phone as destinationPhone,
+             message_body as messageBody, mode, status, provider_message_id as providerMessageId,
+             error_details as errorDetails, created_at as createdAt
+      FROM whatsapp_logs
+      ORDER BY id DESC
+      LIMIT 30
+    `);
+    res.json(logs);
+  } catch (err) {
+    res.status(500).json({ error: 'Erro ao carregar logs do WhatsApp.' });
+  }
+});
+
+router.post('/admin/whatsapp/test', async (req, res) => {
+  try {
+    const result = await sendWhatsAppMessage({
+      message: `✅ Teste de notificação — Fanatics Imports\nSistema de alertas WhatsApp operando corretamente em ${new Date().toLocaleString('pt-BR')}.`,
+      orderCode: 'TESTE'
+    });
+    res.json({
+      message:
+        result.mode === 'cloud_api' && result.status === 'sent'
+          ? 'Mensagem de teste enviada via WhatsApp Cloud API!'
+          : result.status === 'error'
+          ? `Falha no envio Cloud API: ${result.errorDetails}`
+          : 'Mensagem de teste registrada no Log Local com sucesso!',
+      result
+    });
+  } catch (err) {
+    res.status(500).json({ error: 'Erro ao disparar teste do WhatsApp.' });
+  }
+});
+
+// ============================================================================
+// 10. CUPONS DE DESCONTO — GESTÃO COMPLETA
+// ============================================================================
+router.get('/admin/coupons', async (req, res) => {
+  try {
+    const rows = await dbAll(`SELECT * FROM coupons ORDER BY id DESC`);
+    res.json(rows);
+  } catch (err) {
+    res.status(500).json({ error: 'Erro ao listar cupons.' });
+  }
+});
+
+router.post('/admin/coupons', async (req, res) => {
+  try {
+    const code = String(req.body.code || '').trim().toUpperCase().replace(/[^A-Z0-9_-]/g, '');
+    const discountType = req.body.discountType === 'fixed' ? 'fixed' : 'percent';
+    const discountValue = Number(req.body.discountValue || 0);
+    const minOrderValue = Math.max(0, Number(req.body.minOrderValue || 0));
+    const maxUses = Math.max(0, parseInt(req.body.maxUses, 10) || 0);
+
+    if (code.length < 3) {
+      return res.status(400).json({ error: 'Informe um código com pelo menos 3 caracteres.' });
+    }
+    if (isNaN(discountValue) || discountValue <= 0 || (discountType === 'percent' && discountValue > 90)) {
+      return res.status(400).json({ error: 'Informe um valor de desconto válido.' });
+    }
+
+    await dbRun(
+      `INSERT INTO coupons (code, discount_type, discount_value, min_order_value, max_uses, active) VALUES (?, ?, ?, ?, ?, 1)`,
+      [code, discountType, discountValue, minOrderValue, maxUses]
+    );
+    res.status(201).json({ message: `Cupom ${code} criado com sucesso!` });
+  } catch (err) {
+    if (err.message && err.message.includes('UNIQUE')) {
+      return res.status(400).json({ error: 'Já existe um cupom com este código.' });
+    }
+    res.status(500).json({ error: 'Erro ao criar cupom.' });
+  }
+});
+
+router.patch('/admin/coupons/:id', async (req, res) => {
+  try {
+    const active = req.body.active ? 1 : 0;
+    await dbRun(`UPDATE coupons SET active = ? WHERE id = ?`, [active, req.params.id]);
+    res.json({ message: 'Status do cupom atualizado!' });
+  } catch (err) {
+    res.status(500).json({ error: 'Erro ao atualizar cupom.' });
+  }
+});
+
+router.delete('/admin/coupons/:id', async (req, res) => {
+  try {
+    await dbRun(`DELETE FROM coupons WHERE id = ?`, [req.params.id]);
+    res.json({ message: 'Cupom excluído com sucesso!' });
+  } catch (err) {
+    res.status(500).json({ error: 'Erro ao excluir cupom.' });
   }
 });
 

@@ -17,6 +17,7 @@ const { ensureDailyAutoBackup } = require('./services/backupService');
 const authRoutes = require('./routes/authRoutes');
 const productRoutes = require('./routes/productRoutes');
 const orderRoutes = require('./routes/orderRoutes');
+const paymentRoutes = require('./routes/paymentRoutes');
 const databaseRoutes = require('./routes/databaseRoutes');
 const adminRoutes = require('./routes/adminRoutes');
 
@@ -59,6 +60,9 @@ app.use('/api/', apiLimiter);
 app.get('/admin', (req, res) => {
   res.redirect('/admin/dashboard.html');
 });
+app.get('/admin/produtos.html', (req, res) => {
+  res.redirect('/admin/dashboard.html');
+});
 app.use(express.static(path.join(__dirname, '../public')));
 app.use('/admin', express.static(path.join(__dirname, '../admin')));
 
@@ -66,6 +70,7 @@ app.use('/admin', express.static(path.join(__dirname, '../admin')));
 app.use('/api/auth', authRoutes);
 app.use('/api', productRoutes);
 app.use('/api', orderRoutes);
+app.use('/api', paymentRoutes);
 app.use('/api', databaseRoutes);
 app.use('/api', adminRoutes);
 
@@ -82,6 +87,15 @@ app.get('/api/status', (req, res) => {
     creditos: 'Desenvolvido por Maycon Silva',
     timestamp: new Date().toISOString()
   });
+});
+
+// Tratamento 404 para API e Páginas
+app.use('/api', (req, res) => {
+  res.status(404).json({ error: 'Endpoint da API não encontrado.' });
+});
+
+app.use((req, res) => {
+  res.status(404).sendFile(path.join(__dirname, '../public/index.html'));
 });
 
 // Tratamento global de erros

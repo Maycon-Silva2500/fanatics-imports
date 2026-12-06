@@ -4,6 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Finalizar Pedido — Fanatics Imports</title>
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Rajdhani:wght@700;800&display=swap" rel="stylesheet" />
@@ -95,9 +96,35 @@
             </div>
           </div>
 
-          <!-- 3. Forma de Pagamento -->
+          <!-- 3. Opção de Frete / Envio -->
           <div class="panel-box">
-            <h3>3. FORMA DE PAGAMENTO</h3>
+            <h3>3. OPÇÃO DE ENTREGA</h3>
+            <div class="shipping-options" id="shippingOptions">
+              <label class="shipping-option selected">
+                <input type="radio" name="shippingMethod" value="PAC" checked />
+                <strong id="pacLabelTitle">PAC Econômico</strong>
+                <span>5 a 9 dias úteis</span>
+                <span class="ship-price" id="pacPriceText">R$ 19,90</span>
+              </label>
+              <label class="shipping-option">
+                <input type="radio" name="shippingMethod" value="SEDEX" />
+                <strong>SEDEX Expresso</strong>
+                <span>2 a 4 dias úteis</span>
+                <span class="ship-price" id="sedexPriceText">R$ 34,90</span>
+              </label>
+              <label class="shipping-option">
+                <input type="radio" name="shippingMethod" value="RETIRADA" />
+                <strong>Retirada / WhatsApp</strong>
+                <span>Combinar entrega local</span>
+                <span class="ship-price">Grátis</span>
+              </label>
+            </div>
+            <small id="freeShippingHint" style="display: block; margin-top: 10px; color: var(--green-primary); font-size: 0.78rem;"></small>
+          </div>
+
+          <!-- 4. Forma de Pagamento -->
+          <div class="panel-box">
+            <h3>4. FORMA DE PAGAMENTO</h3>
             <div class="payment-options" id="paymentOptions">
               <label class="payment-option selected">
                 <input type="radio" name="paymentMethod" value="PIX" checked />
@@ -123,10 +150,32 @@
           <h3>RESUMO DO PEDIDO</h3>
           <div id="checkoutSummaryItems" style="display: flex; flex-direction: column; gap: 12px; margin-bottom: 18px;"></div>
 
+          <!-- Cupom de Desconto -->
+          <div style="margin-bottom: 16px;">
+            <label for="couponCodeInput" style="font-size: 0.78rem; color: var(--text-secondary); display: block; margin-bottom: 6px;">
+              Cupom de Desconto (ex: FANATICS10)
+            </label>
+            <div class="coupon-row">
+              <input type="text" id="couponCodeInput" class="form-control" placeholder="Digite seu cupom" />
+              <button type="button" class="btn-outline" id="applyCouponBtn" style="padding: 8px 14px; white-space: nowrap;">
+                Aplicar
+              </button>
+            </div>
+            <small id="couponFeedback" style="font-size: 0.78rem; display: none;"></small>
+          </div>
+
           <div style="border-top: 1px solid var(--border-color); padding-top: 14px; margin-bottom: 18px;">
-            <div class="cart-total-row" style="margin-bottom: 6px; font-size: 0.95rem;">
+            <div class="cart-total-row" style="margin-bottom: 6px; font-size: 0.92rem;">
               <span style="color: var(--text-secondary);">Subtotal:</span>
-              <span id="checkoutSubtotal" style="font-size: 1rem; color: var(--text-primary);">R$ 0,00</span>
+              <span id="checkoutSubtotal" style="font-size: 0.95rem; color: var(--text-primary);">R$ 0,00</span>
+            </div>
+            <div class="cart-total-row" id="checkoutDiscountRow" style="display: none; margin-bottom: 6px; font-size: 0.92rem;">
+              <span style="color: var(--green-primary);">Desconto (<span id="appliedCouponTag"></span>):</span>
+              <span id="checkoutDiscount" style="font-size: 0.95rem; color: var(--green-primary);">-R$ 0,00</span>
+            </div>
+            <div class="cart-total-row" style="margin-bottom: 10px; font-size: 0.92rem;">
+              <span style="color: var(--text-secondary);">Frete:</span>
+              <span id="checkoutShipping" style="font-size: 0.95rem; color: var(--text-primary);">R$ 19,90</span>
             </div>
             <div class="cart-total-row" style="margin-bottom: 0;">
               <span>Total a Pagar:</span>
@@ -139,18 +188,22 @@
           </p>
 
           <button type="submit" class="btn-primary" style="width: 100%;" id="confirmOrderBtn">
-            Confirmar Pedido
+            Confirmar Pedido e Gerar Pagamento
           </button>
         </aside>
       </form>
 
-      <!-- Tela de Confirmação após Gerar o Pedido Real no Banco -->
-      <div id="orderSuccessBox" class="panel-box" style="display: none; max-width: 680px; margin: 0 auto; text-align: center;">
+      <!-- Tela de Confirmação + PIX QR Code / Pagamento -->
+      <div id="orderSuccessBox" class="panel-box" style="display: none; max-width: 720px; margin: 0 auto; text-align: center;">
         <span class="hero-tag">PEDIDO REGISTRADO NO SISTEMA</span>
         <h2 style="font-size: 2.3rem; margin-bottom: 8px;">CÓDIGO: <span id="generatedOrderCode" style="color: var(--green-primary);">#FI-0001</span></h2>
         <p style="color: var(--text-secondary); margin-bottom: 20px;">
           Guarde o código do pedido e o telefone cadastrado para acompanhar a entrega a qualquer momento.
         </p>
+
+        <!-- Área de Pagamento PIX / Cartão -->
+        <div id="paymentActionContainer"></div>
+
         <div id="orderSuccessSummary" style="text-align: left; background: var(--bg-secondary); padding: 18px; border-radius: 8px; border: 1px solid var(--border-color); margin-bottom: 22px;"></div>
         <div style="display: flex; gap: 12px; justify-content: center; flex-wrap: wrap;">
           <a id="trackDirectLink" href="/rastreio.html" class="btn-primary">Acompanhar Pedido Agora</a>
