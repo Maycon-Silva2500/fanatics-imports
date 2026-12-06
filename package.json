@@ -7,6 +7,9 @@
     "start": "node src/server.js",
     "dev": "node --watch src/server.js"
   },
+  "engines": {
+    "node": ">=20.0.0"
+  },
   "author": "Desenvolvido por Maycon Silva",
   "license": "Proprietary",
   "dependencies": {

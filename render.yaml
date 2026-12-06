@@ -1,0 +1,23 @@
+services:
+  - type: web
+    name: fanatics-imports
+    runtime: node
+    plan: free
+    buildCommand: npm install
+    startCommand: npm start
+    healthCheckPath: /api/status
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: JWT_SECRET
+        generateValue: true
+      - key: ADMIN_INITIAL_USER
+        value: admin
+      - key: ADMIN_INITIAL_PASS
+        value: Fanatics@2026
+      - key: STORE_NAME
+        value: Fanatics Imports
+      - key: STORE_INSTAGRAM
+        value: "@Fanatics.imports_ofc"
+      - key: WHATSAPP_ENABLED
+        value: "false"
