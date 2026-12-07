@@ -220,29 +220,30 @@ async function loadOrders() {
   tbody.innerHTML = cachedOrders
     .map((o) => {
       const itemsSummary = o.items
-        .map(
-          (i) =>
-            `<div><strong>${i.quantity}x</strong> ${i.name} (Tam: ${i.size}) ${
-              i.customized ? `<span style="color:var(--green);">[${i.customName} #${i.customNumber}]</span>` : ''
-            }</div>`
-        )
+        .map((i) => {
+          const customParts = [];
+          if (i.customName) customParts.push(escHtml(i.customName));
+          if (i.customNumber) customParts.push(`#${escHtml(i.customNumber)}`);
+          const customStr = customParts.length > 0 ? `<span style="color:var(--green);">[${customParts.join(' ')}]</span>` : '';
+          return `<div><strong>${Number(i.quantity)}x</strong> ${escHtml(i.name)} (Tam: ${escHtml(i.size)}) ${customStr}</div>`;
+        })
         .join('');
 
       return `
         <tr>
-          <td><strong style="color:var(--green);">${o.code}</strong></td>
+          <td style="white-space:nowrap;"><strong style="color:var(--green);">${escHtml(o.code)}</strong></td>
           <td>
-            <strong>${o.customer.name}</strong><br/>
-            <span style="font-size:0.78rem; color:var(--text-sub);">${o.customer.phone}</span>
+            <strong>${escHtml(o.customer.name)}</strong><br/>
+            <span style="font-size:0.78rem; color:var(--text-sub);">${escHtml(o.customer.phone)}</span>
           </td>
           <td style="font-size:0.8rem;">${itemsSummary}</td>
-          <td><strong>${formatBRL(o.total)}</strong></td>
+          <td style="white-space:nowrap;"><strong>${formatBRL(o.total)}</strong></td>
           <td>
-            <div>${o.paymentMethod}</div>
-            <span class="badge ${getStatusBadgeClass(o.paymentStatus)}">${o.paymentStatus}</span>
+            <div>${escHtml(o.paymentMethod)}</div>
+            <span class="badge ${getStatusBadgeClass(o.paymentStatus)}">${escHtml(o.paymentStatus)}</span>
           </td>
           <td>
-            <select class="form-control" style="padding:6px 8px; font-size:0.82rem; min-height:38px;" onchange="updateOrderStatus(${o.id}, this.value)">
+            <select class="form-control" style="padding:6px 8px; font-size:0.82rem; min-height:38px;" onchange="updateOrderStatus(${Number(o.id)}, this.value)">
               ${[
                 'Pedido recebido',
                 'Aguardando pagamento',
@@ -256,9 +257,9 @@ async function loadOrders() {
                 .join('')}
             </select>
           </td>
-          <td style="font-size:0.78rem; color:var(--text-sub);">${formatDateTime(o.createdAt)}</td>
+          <td style="font-size:0.78rem; color:var(--text-sub); white-space:nowrap;">${escHtml(formatDateTime(o.createdAt))}</td>
           <td>
-            <button type="button" class="btn-secondary" style="padding:6px 10px; min-height:38px; font-size:0.78rem;" onclick="openOrderDetail(${o.id})">
+            <button type="button" class="btn-secondary" style="padding:6px 10px; min-height:38px; font-size:0.78rem;" onclick="openOrderDetail(${Number(o.id)})">
               Detalhes
             </button>
           </td>
@@ -526,18 +527,18 @@ async function loadAdminCategories() {
     .map(
       (c) => `
       <tr>
-        <td>#${c.id}</td>
-        <td><strong>${c.name}</strong></td>
-        <td>${c.productsCount} produto(s)</td>
+        <td>#${Number(c.id)}</td>
+        <td><strong>${escHtml(c.name)}</strong></td>
+        <td>${Number(c.productsCount)} produto(s)</td>
         <td>
           <span class="badge ${c.active ? 'badge-green' : 'badge-danger'}">${c.active ? 'Ativa' : 'Inativa'}</span>
         </td>
         <td>
           <div style="display:flex; gap:6px;">
-            <button type="button" class="btn-secondary" style="padding:5px 10px; min-height:36px; font-size:0.78rem;" onclick="toggleCategory(${c.id}, ${c.active ? 0 : 1})">
+            <button type="button" class="btn-secondary" style="padding:5px 10px; min-height:36px; font-size:0.78rem;" onclick="toggleCategory(${Number(c.id)}, ${c.active ? 0 : 1})">
               ${c.active ? 'Desativar' : 'Ativar'}
             </button>
-            <button type="button" class="btn-danger-sm" onclick="deleteCategory(${c.id})">Excluir</button>
+            <button type="button" class="btn-danger-sm" onclick="deleteCategory(${Number(c.id)})">Excluir</button>
           </div>
         </td>
       </tr>
@@ -589,11 +590,11 @@ async function loadCustomers(search = '') {
     .map(
       (c) => `
       <tr>
-        <td><strong>${c.name}</strong></td>
-        <td>${c.phone}</td>
-        <td>${c.cpf || '-'}</td>
-        <td>${c.email || '-'}</td>
-        <td><strong>${c.ordersCount}</strong> pedido(s)</td>
+        <td><strong>${escHtml(c.name)}</strong></td>
+        <td>${escHtml(c.phone)}</td>
+        <td>${escHtml(c.cpf || '-')}</td>
+        <td>${escHtml(c.email || '-')}</td>
+        <td><strong>${Number(c.ordersCount)}</strong> pedido(s)</td>
         <td style="color:var(--green); font-weight:700;">${formatBRL(c.totalSpent)}</td>
       </tr>
     `
@@ -604,6 +605,15 @@ async function loadCustomers(search = '') {
 // ============================================================================
 // 7. PAGAMENTOS
 // ============================================================================
+function formatPaymentStatusLabel(rawStatus) {
+  const s = String(rawStatus || '').toLowerCase();
+  if (s === 'approved' || s === 'pagamento aprovado') return { label: 'Pagamento aprovado', cls: 'badge-green' };
+  if (s === 'pending' || s === 'aguardando pagamento') return { label: 'Aguardando pagamento', cls: 'badge-warning' };
+  if (s === 'rejected' || s === 'recusado' || s === 'cancelled') return { label: 'Recusado', cls: 'badge-danger' };
+  if (s === 'refunded' || s === 'estornado') return { label: 'Estornado', cls: 'badge-danger' };
+  return { label: rawStatus || '-', cls: 'badge-info' };
+}
+
 async function loadPayments() {
   const res = await apiFetch('/api/admin/payments');
   if (!res.ok) return;
@@ -612,10 +622,10 @@ async function loadPayments() {
   const badge = document.getElementById('mpStatusBadge');
   if (data.mercadoPagoConfigured) {
     badge.className = 'badge badge-green';
-    badge.textContent = 'Mercado Pago Configurado';
+    badge.textContent = 'Mercado Pago Ativo (Produção)';
   } else {
     badge.className = 'badge badge-warning';
-    badge.textContent = 'Mercado Pago Pendente (Etapa 8)';
+    badge.textContent = 'Mercado Pago: Modo Demonstração';
   }
 
   const rows = data.transactions.length > 0 ? data.transactions : data.ordersPayments;
@@ -627,19 +637,20 @@ async function loadPayments() {
   }
 
   tbody.innerHTML = rows
-    .map(
-      (p) => `
+    .map((p) => {
+      const st = formatPaymentStatusLabel(p.status);
+      return `
       <tr>
-        <td><strong style="color:var(--green);">${p.orderCode}</strong></td>
-        <td>${p.customerName || '-'}</td>
-        <td>${p.paymentMethod}</td>
-        <td><strong>${formatBRL(p.amount)}</strong></td>
-        <td style="font-family:monospace; font-size:0.78rem;">${p.externalId || 'Aguardando integração'}</td>
-        <td><span class="badge ${getStatusBadgeClass(p.status)}">${p.status}</span></td>
-        <td style="font-size:0.78rem; color:var(--text-sub);">${formatDateTime(p.createdAt)}</td>
+        <td style="white-space:nowrap;"><strong style="color:var(--green);">${escHtml(p.orderCode)}</strong></td>
+        <td>${escHtml(p.customerName || '-')}</td>
+        <td>${escHtml(p.paymentMethod)}</td>
+        <td style="white-space:nowrap;"><strong>${formatBRL(p.amount)}</strong></td>
+        <td style="font-family:monospace; font-size:0.78rem;">${escHtml(p.externalId || 'Local')}</td>
+        <td><span class="badge ${st.cls}">${escHtml(st.label)}</span></td>
+        <td style="font-size:0.78rem; color:var(--text-sub); white-space:nowrap;">${escHtml(formatDateTime(p.createdAt))}</td>
       </tr>
-    `
-    )
+    `;
+    })
     .join('');
 }
 
@@ -862,15 +873,15 @@ async function downloadBackup(filename) {
 // NAVEGAÇÃO E EVENTOS INICIAIS
 // ============================================================================
 const TAB_TITLES = {
-  dashboard: 'DASHBOARD GERAL',
-  pedidos: 'PEDIDOS DA LOJA',
-  produtos: 'CATÁLOGO DE PRODUTOS',
+  dashboard: 'DASHBOARD',
+  pedidos: 'PEDIDOS',
+  produtos: 'PRODUTOS',
   categorias: 'CATEGORIAS',
   clientes: 'CLIENTES',
-  estoque: 'CONTROLE DE ESTOQUE',
-  pagamentos: 'PAGAMENTOS E TRANSAÇÕES',
-  relatorios: 'RELATÓRIOS DE VENDAS',
-  configuracoes: 'CONFIGURAÇÕES E BACKUPS',
+  estoque: 'ESTOQUE',
+  pagamentos: 'PAGAMENTOS',
+  relatorios: 'RELATÓRIOS',
+  configuracoes: 'CONFIGURAÇÕES',
   ajuda: 'AJUDA'
 };
 

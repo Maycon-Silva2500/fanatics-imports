@@ -29,14 +29,31 @@ function formatCurrency(value) {
   });
 }
 
-function showToast(message) {
+function showToast(message, isError = false) {
   const toast = document.getElementById('toastNotification');
   if (!toast) return;
   toast.textContent = message;
+  toast.classList.toggle('error', Boolean(isError));
   toast.classList.add('show');
   setTimeout(() => {
     toast.classList.remove('show');
   }, 3500);
+}
+
+function formatCustomLabel(name, number) {
+  const parts = [];
+  if (name) parts.push(escHtml(name));
+  if (number) parts.push(`#${escHtml(number)}`);
+  return parts.join(' ');
+}
+
+function formatShippingLine(method, cost) {
+  const m = String(method || 'Envio Nacional');
+  const c = Number(cost || 0);
+  if (c === 0) {
+    return /gr[áa]tis/i.test(m) ? escHtml(m) : `${escHtml(m)} (Grátis)`;
+  }
+  return `${escHtml(m)} (${formatCurrency(c)})`;
 }
 
 function isValidCPFClient(cpf) {
@@ -199,7 +216,7 @@ function updateCartUI() {
               <div class="cart-item-meta">Tamanho: <strong>${escHtml(item.size)}</strong></div>
               ${
                 item.customized
-                  ? `<div class="cart-item-meta" style="color: var(--green-primary);">Personalização: ${escHtml(item.customName || '-')} #${escHtml(item.customNumber || '-')}</div>`
+                  ? `<div class="cart-item-meta" style="color: var(--green-primary);">Personalização: ${formatCustomLabel(item.customName, item.customNumber)}</div>`
                   : ''
               }
               <div style="font-weight: 700; color: var(--green-primary); font-size: 0.92rem;">
@@ -285,7 +302,7 @@ function updateCartUI() {
               <span style="color: var(--green-primary);">${formatCurrency(item.price * item.quantity)}</span>
             </div>
             <div style="color: var(--text-secondary); font-size: 0.8rem;">
-              Tamanho: ${escHtml(item.size)} ${item.customized ? `| Personalização: ${escHtml(item.customName)} #${escHtml(item.customNumber)}` : ''}
+              Tamanho: ${escHtml(item.size)} ${item.customized ? `| Personalização: ${formatCustomLabel(item.customName, item.customNumber)}` : ''}
             </div>
           </div>
         `
@@ -674,7 +691,7 @@ document.addEventListener('DOMContentLoaded', () => {
           .map(
             (i) =>
               `<div style="margin-top:4px; font-size:0.86rem;">• ${Number(i.quantity)}x <strong>${escHtml(i.name)}</strong> (Tam: ${escHtml(i.size)}) ${
-                i.customized ? `— Personalização: ${escHtml(i.customName)} #${escHtml(i.customNumber)}` : ''
+                i.customized ? `— Personalização: ${formatCustomLabel(i.customName, i.customNumber)}` : ''
               }</div>`
           )
           .join('');
@@ -689,7 +706,7 @@ document.addEventListener('DOMContentLoaded', () => {
           <p><strong>Cliente:</strong> ${escHtml(data.customer.name)}</p>
           <p><strong>Telefone:</strong> ${escHtml(data.customer.phone)}</p>
           <p><strong>Entrega:</strong> ${escHtml(data.address.street)}, ${escHtml(data.address.number)} - ${escHtml(data.address.neighborhood)}, ${escHtml(data.address.city)}/${escHtml(data.address.state)}</p>
-          <p><strong>Envio:</strong> ${escHtml(data.shippingMethod)} (${Number(data.shippingCost) === 0 ? 'Grátis' : formatCurrency(data.shippingCost)})</p>
+          <p><strong>Envio:</strong> ${formatShippingLine(data.shippingMethod, data.shippingCost)}</p>
           ${data.couponCode ? `<p><strong>Cupom aplicado:</strong> ${escHtml(data.couponCode)} (-${formatCurrency(data.discountAmount)})</p>` : ''}
           <p><strong>Forma de Pagamento:</strong> ${escHtml(data.paymentMethod)}</p>
           <p><strong>Status do Pagamento:</strong> <span id="summaryPaymentStatus" style="color: var(--warning); font-weight: 700;">${escHtml(data.paymentStatus)}</span></p>

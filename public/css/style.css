@@ -1534,3 +1534,25 @@ img {
 .categories-bar::-webkit-scrollbar {
   display: none;
 }
+
+/* Polimento final: categorias sem corte no desktop, FAQ independente e toast de erro */
+@media (min-width: 901px) {
+  .categories-bar {
+    flex-wrap: wrap;
+    overflow-x: visible;
+  }
+}
+
+.faq-list {
+  align-items: start;
+}
+
+.faq-item summary {
+  padding: 2px 4px;
+  border-radius: 6px;
+}
+
+.toast.error {
+  background: var(--danger);
+  color: #ffffff;
+}

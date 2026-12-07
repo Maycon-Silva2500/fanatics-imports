@@ -886,3 +886,56 @@ tr:hover td {
     padding: 12px;
   }
 }
+
+
+/* Polimento final: scrollbar escura, input file dark e tabela compacta */
+.table-responsive {
+  scrollbar-color: #333333 #121212;
+  scrollbar-width: thin;
+}
+
+.table-responsive::-webkit-scrollbar {
+  height: 8px;
+  width: 8px;
+}
+
+.table-responsive::-webkit-scrollbar-track {
+  background: #121212;
+  border-radius: 6px;
+}
+
+.table-responsive::-webkit-scrollbar-thumb {
+  background: #333333;
+  border-radius: 6px;
+}
+
+.table-responsive::-webkit-scrollbar-thumb:hover {
+  background: var(--green);
+}
+
+input[type="file"].form-control {
+  padding: 6px 8px;
+  font-size: 0.82rem;
+}
+
+input[type="file"].form-control::file-selector-button {
+  background: #242424;
+  color: #ffffff;
+  border: 1px solid #3a3a3a;
+  border-radius: 6px;
+  padding: 6px 12px;
+  margin-right: 10px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+input[type="file"].form-control::file-selector-button:hover {
+  border-color: var(--green);
+  color: var(--green);
+}
+
+#customerSearchInput {
+  width: 100%;
+  max-width: 340px !important;
+}

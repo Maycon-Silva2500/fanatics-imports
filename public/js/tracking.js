@@ -97,16 +97,25 @@ document.addEventListener('DOMContentLoaded', () => {
 
       const itemsHtml = data.items
         .map(
-          (item) =>
-            `<div>• ${Number(item.quantity)}x <strong>${escHtml(item.name)}</strong> (Tam: ${escHtml(item.size)}) ${
-              item.customized ? `- Personalização: ${escHtml(item.customName)} #${escHtml(item.customNumber)}` : ''
-            } — ${formatBRL(item.totalPrice)}</div>`
+          (item) => {
+            const customParts = [];
+            if (item.customName) customParts.push(escHtml(item.customName));
+            if (item.customNumber) customParts.push(`#${escHtml(item.customNumber)}`);
+            const customStr = customParts.length > 0 ? `- Personalização: ${customParts.join(' ')}` : '';
+            return `<div>• ${Number(item.quantity)}x <strong>${escHtml(item.name)}</strong> (Tam: ${escHtml(item.size)}) ${customStr} — ${formatBRL(item.totalPrice)}</div>`;
+          }
         )
         .join('');
 
+      const shipMethod = String(data.shippingMethod || 'Envio Nacional');
+      const shipCost = Number(data.shippingCost || 0);
+      const shipLine = shipCost === 0
+        ? (/gr[áa]tis/i.test(shipMethod) ? escHtml(shipMethod) : `${escHtml(shipMethod)} (Grátis)`)
+        : `${escHtml(shipMethod)} (${formatBRL(shipCost)})`;
+
       document.getElementById('resOrderItems').innerHTML = `
         <div style="margin-bottom: 6px;"><strong>Pagamento:</strong> ${escHtml(data.paymentMethod)} — <span style="color: var(--green-primary);">${escHtml(data.paymentStatus)}</span></div>
-        <div style="margin-bottom: 6px;"><strong>Envio:</strong> ${escHtml(data.shippingMethod || 'Envio Nacional')} (${Number(data.shippingCost || 0) === 0 ? 'Grátis' : formatBRL(data.shippingCost)})</div>
+        <div style="margin-bottom: 6px;"><strong>Envio:</strong> ${shipLine}</div>
         ${data.trackingCode ? `<div style="margin-bottom: 6px;"><strong>Código de Rastreio:</strong> <span style="color: var(--green-primary); font-weight: 800;">${escHtml(data.trackingCode)}</span></div>` : ''}
         ${data.couponCode ? `<div style="margin-bottom: 6px;"><strong>Cupom:</strong> ${escHtml(data.couponCode)} (-${formatBRL(data.discountAmount)})</div>` : ''}
         <div style="margin-bottom: 6px;"><strong>Total do Pedido:</strong> ${formatBRL(data.total)}</div>
