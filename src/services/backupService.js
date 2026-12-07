@@ -5,7 +5,7 @@
 
 const fs = require('fs');
 const path = require('path');
-const { dbPath, dbRun } = require('../config/db');
+const { dbPath, dbRun, isPostgres } = require('../config/db');
 
 const backupDir = path.resolve(__dirname, '../../database/backups');
 const MAX_BACKUPS_TO_KEEP = 20;
@@ -23,6 +23,9 @@ function getTimestampSlug() {
 }
 
 async function createDatabaseBackup(prefix = 'manual') {
+  if (isPostgres) {
+    throw new Error('Em modo PostgreSQL / Supabase, os backups são gerenciados automaticamente no painel do Supabase.');
+  }
   if (!fs.existsSync(dbPath)) {
     throw new Error('Arquivo principal do banco de dados ainda não existe.');
   }
@@ -84,6 +87,10 @@ function cleanOldBackups() {
 }
 
 async function ensureDailyAutoBackup() {
+  if (isPostgres) {
+    console.log('[BACKUP OK] Banco PostgreSQL / Supabase ativo (backups gerenciados na nuvem).');
+    return;
+  }
   const todayPrefix = `fanatics-auto-${new Date().toISOString().slice(0, 10)}`;
   const existing = listBackups();
   const alreadyBackedUpToday = existing.some((b) => b.filename.startsWith(todayPrefix));

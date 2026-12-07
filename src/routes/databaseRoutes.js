@@ -5,7 +5,7 @@
 
 const express = require('express');
 const fs = require('fs');
-const { dbGet, dbPath } = require('../config/db');
+const { dbGet, dbPath, isPostgres } = require('../config/db');
 const { verifyAdminToken } = require('../middlewares/authMiddleware');
 const { createDatabaseBackup, listBackups, getBackupFilePath } = require('../services/backupService');
 
@@ -23,22 +23,22 @@ router.get('/admin/database/stats', verifyAdminToken, async (req, res) => {
       dbGet(`SELECT COUNT(*) as total FROM whatsapp_logs`)
     ]);
 
-    const fileStats = fs.existsSync(dbPath) ? fs.statSync(dbPath) : null;
+    const fileStats = !isPostgres && fs.existsSync(dbPath) ? fs.statSync(dbPath) : null;
 
     res.json({
-      engine: process.env.DB_CLIENT || 'sqlite',
-      databaseFile: 'fanatics.sqlite',
-      sizeKB: fileStats ? (fileStats.size / 1024).toFixed(2) : '0.00',
+      engine: isPostgres ? 'postgresql (Supabase)' : 'sqlite',
+      databaseFile: isPostgres ? 'Supabase Cloud PostgreSQL (24h)' : 'fanatics.sqlite',
+      sizeKB: isPostgres ? 'Nuvem' : fileStats ? (fileStats.size / 1024).toFixed(2) : '0.00',
       postgresMigrationReady: true,
       tables: {
-        categories: categories.total,
-        products: products.total,
-        customers: customers.total,
-        orders: orders.total,
-        payments: payments.total,
-        whatsapp_logs: whatsappLogs.total
+        categories: Number(categories.total || 0),
+        products: Number(products.total || 0),
+        customers: Number(customers.total || 0),
+        orders: Number(orders.total || 0),
+        payments: Number(payments.total || 0),
+        whatsapp_logs: Number(whatsappLogs.total || 0)
       },
-      backups: listBackups()
+      backups: isPostgres ? [] : listBackups()
     });
   } catch (err) {
     console.error('[ERRO GET /api/admin/database/stats]:', err);

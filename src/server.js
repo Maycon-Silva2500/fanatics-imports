@@ -12,7 +12,7 @@ const helmet = require('helmet');
 const cors = require('cors');
 const rateLimit = require('express-rate-limit');
 
-const { initDatabase } = require('./config/db');
+const { initDatabase, isPostgres } = require('./config/db');
 const { ensureDailyAutoBackup } = require('./services/backupService');
 const authRoutes = require('./routes/authRoutes');
 const productRoutes = require('./routes/productRoutes');
@@ -81,7 +81,7 @@ app.get('/api/status', (req, res) => {
     loja: process.env.STORE_NAME || 'Fanatics Imports',
     instagram: process.env.STORE_INSTAGRAM || '@Fanatics.imports_ofc',
     ambiente: process.env.NODE_ENV || 'development',
-    banco_de_dados: process.env.DB_CLIENT || 'sqlite',
+    banco_de_dados: isPostgres ? 'postgresql (supabase)' : 'sqlite',
     whatsapp_configurado: Boolean(process.env.WHATSAPP_API_TOKEN && process.env.WHATSAPP_PHONE_NUMBER_ID),
     mercadopago_configurado: Boolean(process.env.MP_ACCESS_TOKEN),
     creditos: 'Desenvolvido por Maycon Silva',
