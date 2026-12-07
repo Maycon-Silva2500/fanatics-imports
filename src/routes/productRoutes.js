@@ -472,7 +472,23 @@ router.post('/products/import-yupoo', verifyAdminToken, async (req, res) => {
     const isCustomizable = parseBooleanFlag(customizable, 1);
     const photosLimit = Math.min(Math.max(1, parseInt(maxPhotosPerAlbum, 10) || 4), 5);
     const albumsLimit = Math.min(Math.max(1, parseInt(maxAlbums, 10) || 10), 30);
-    const modelPref = defaultModel === 'Jogador' || defaultModel === 'Torcedor' ? defaultModel : 'auto';
+    const allowedModels = [
+      'auto',
+      'Torcedor',
+      'Jogador',
+      'Feminino',
+      'Basquete',
+      'Retrô',
+      'Manga Longa',
+      'Corta-Vento',
+      'Casaco',
+      'Moletom',
+      'Agasalho',
+      'Polo',
+      'Infantil',
+      'Shorts'
+    ];
+    const modelPref = allowedModels.includes(defaultModel) ? defaultModel : 'auto';
 
     const albumUrls = await resolveAlbumUrls(urls, albumsLimit);
 

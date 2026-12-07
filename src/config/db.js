@@ -223,12 +223,16 @@ function generateDefaultSvg(primaryColor, accentColor, label) {
 const DEFAULT_CATEGORIES = [
   { name: 'Camisas de futebol', slug: 'camisas-de-futebol' },
   { name: 'Camisas retrô', slug: 'camisas-retro' },
+  { name: 'Feminino', slug: 'feminino' },
   { name: 'NBA', slug: 'nba' },
   { name: 'Futebol americano', slug: 'futebol-americano' },
+  { name: 'Manga longa', slug: 'manga-longa' },
+  { name: 'Corta-Vento', slug: 'corta-vento' },
+  { name: 'Casacos e Agasalhos', slug: 'casacos-e-agasalhos' },
   { name: 'Regatas', slug: 'regatas' },
   { name: 'Kits camisa e bermuda', slug: 'kits-camisa-e-bermuda' },
-  { name: 'Camisas infantis', slug: 'camisas-infantis' },
-  { name: 'Manga longa', slug: 'manga-longa' }
+  { name: 'Shorts e Bermudas', slug: 'shorts-e-bermudas' },
+  { name: 'Camisas infantis', slug: 'camisas-infantis' }
 ];
 
 async function initPostgresSchema() {
