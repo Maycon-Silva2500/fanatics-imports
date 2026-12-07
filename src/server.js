@@ -4,10 +4,14 @@
  * Crédito: Desenvolvido por Maycon Silva
  */
 
-require('dotenv').config();
-const express = require('express');
-const path = require('path');
 const fs = require('fs');
+const path = require('path');
+const dotenv = require('dotenv');
+dotenv.config();
+if (fs.existsSync(path.resolve(__dirname, '../.env.local'))) {
+  dotenv.config({ path: path.resolve(__dirname, '../.env.local'), override: true });
+}
+const express = require('express');
 const helmet = require('helmet');
 const cors = require('cors');
 const rateLimit = require('express-rate-limit');
