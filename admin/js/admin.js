@@ -398,6 +398,11 @@ async function loadProductsAndStock() {
       const hasPromo = p.promoPrice && p.promoPrice < p.price;
       return `
         <tr>
+          <td style="text-align:center;">
+            <input type="checkbox" class="product-select-cb" value="${Number(p.id)}"
+              style="accent-color:var(--green); width:16px; height:16px; cursor:pointer;"
+              onchange="updateBulkDeleteBar()" />
+          </td>
           <td><img src="${escHtml(p.image)}" alt="${escHtml(p.name)}" class="prod-thumb" /></td>
           <td>
             <strong>${escHtml(p.name)}</strong><br/>
@@ -424,6 +429,10 @@ async function loadProductsAndStock() {
       `;
     })
     .join('');
+
+  const selectAllCb = document.getElementById('selectAllProductsCheckbox');
+  if (selectAllCb) selectAllCb.checked = false;
+  updateBulkDeleteBar();
 
   const stockBody = document.getElementById('stockTableBody');
   stockBody.innerHTML = cachedProducts
@@ -1229,6 +1238,7 @@ document.addEventListener('DOMContentLoaded', async () => {
         sizes: document.getElementById('yupooSizes').value,
         maxAlbums: document.getElementById('yupooMaxAlbums').value,
         maxPhotosPerAlbum: document.getElementById('yupooMaxPhotos').value,
+        defaultModel: document.getElementById('yupooDefaultModel')?.value || 'auto',
         customizable: true
       };
 
@@ -1525,4 +1535,76 @@ function importCsvToBulkQueue(file) {
     showAdminToast(`${added} ${added === 1 ? 'produto carregado' : 'produtos carregados'} da planilha! Revise e clique em Publicar.`);
   };
   reader.readAsText(file, 'UTF-8');
+}
+
+
+// ============================================================================
+// EXCLUSÃO EM MASSA DE PRODUTOS SELECIONADOS
+// ============================================================================
+function getSelectedProductIds() {
+  return Array.from(document.querySelectorAll('.product-select-cb:checked'))
+    .map((cb) => parseInt(cb.value, 10))
+    .filter((n) => !isNaN(n) && n > 0);
+}
+
+function updateBulkDeleteBar() {
+  const selectedIds = getSelectedProductIds();
+  const btn = document.getElementById('bulkDeleteProductsBtn');
+  const allCbs = document.querySelectorAll('.product-select-cb');
+  const selectAllCb = document.getElementById('selectAllProductsCheckbox');
+
+  if (btn) {
+    if (selectedIds.length > 0) {
+      btn.style.display = 'inline-flex';
+      btn.textContent = `🗑️ Apagar Selecionados (${selectedIds.length})`;
+    } else {
+      btn.style.display = 'none';
+    }
+  }
+
+  if (selectAllCb && allCbs.length > 0) {
+    selectAllCb.checked = selectedIds.length === allCbs.length;
+  }
+}
+
+function toggleAllProductSelection(checked) {
+  document.querySelectorAll('.product-select-cb').forEach((cb) => {
+    cb.checked = Boolean(checked);
+  });
+  updateBulkDeleteBar();
+}
+
+async function deleteSelectedProducts() {
+  const ids = getSelectedProductIds();
+  if (ids.length === 0) return;
+
+  if (!confirm(`Tem certeza que deseja apagar permanentemente ${ids.length} ${ids.length === 1 ? 'produto selecionado' : 'produtos selecionados'}?`)) {
+    return;
+  }
+
+  const btn = document.getElementById('bulkDeleteProductsBtn');
+  if (btn) {
+    btn.disabled = true;
+    btn.textContent = 'Apagando...';
+  }
+
+  try {
+    const res = await apiFetch('/api/products/bulk-delete', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ ids })
+    });
+    const data = await res.json();
+    if (res.ok) {
+      showAdminToast(data.message || 'Produtos apagados com sucesso!');
+      await loadProductsAndStock();
+    } else {
+      showAdminToast(data.error || 'Erro ao apagar produtos selecionados.');
+    }
+  } catch {
+    showAdminToast('Erro de conexão ao apagar produtos.');
+  } finally {
+    if (btn) btn.disabled = false;
+    updateBulkDeleteBar();
+  }
 }

@@ -301,7 +301,15 @@
                   <label>Fotos / Produto</label>
                   <input type="number" min="1" max="5" id="yupooMaxPhotos" class="form-control" value="4" />
                 </div>
-                <div class="filter-field" style="flex: 1; min-width: 150px;">
+                <div class="filter-field" style="min-width: 165px;">
+                  <label>Modelo (se não detectar)</label>
+                  <select id="yupooDefaultModel" class="form-control">
+                    <option value="auto">Automático (Torcedor)</option>
+                    <option value="Torcedor">Forçar Torcedor</option>
+                    <option value="Jogador">Forçar Jogador</option>
+                  </select>
+                </div>
+                <div class="filter-field" style="flex: 1; min-width: 140px;">
                   <label>Tamanhos</label>
                   <input type="text" id="yupooSizes" class="form-control" value="P, M, G, GG" />
                 </div>
@@ -393,13 +401,19 @@
             </div>
 
             <div class="card-box">
-              <div class="card-box-header">
+              <div class="card-box-header" style="flex-wrap: wrap; gap: 10px;">
                 <h3>CATÁLOGO DE PRODUTOS</h3>
+                <button type="button" class="btn-danger-sm" id="bulkDeleteProductsBtn" style="display: none; padding: 8px 14px; font-size: 0.8rem;" onclick="deleteSelectedProducts()">
+                  🗑️ Apagar Selecionados (0)
+                </button>
               </div>
               <div class="table-responsive">
                 <table>
                   <thead>
                     <tr>
+                      <th style="width: 36px; text-align: center;">
+                        <input type="checkbox" id="selectAllProductsCheckbox" title="Selecionar todos" style="accent-color: var(--green); width: 16px; height: 16px; cursor: pointer;" onchange="toggleAllProductSelection(this.checked)" />
+                      </th>
                       <th>Foto</th>
                       <th>Produto</th>
                       <th>Preço</th>

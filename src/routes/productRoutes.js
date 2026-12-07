@@ -439,7 +439,7 @@ router.post('/products/bulk', verifyAdminToken, upload.array('photos', 50), asyn
   }
 });
 
-// POST /api/products/import-yupoo — Importa álbuns/categorias do Yupoo baixando as fotos automaticamente
+// POST /api/products/import-yupoo — Importa álbuns/categorias do Yupoo baixando as fotos e formatando nome/modelo automaticamente
 router.post('/products/import-yupoo', verifyAdminToken, async (req, res) => {
   try {
     const {
@@ -451,7 +451,8 @@ router.post('/products/import-yupoo', verifyAdminToken, async (req, res) => {
       sizes,
       customizable,
       maxAlbums,
-      maxPhotosPerAlbum
+      maxPhotosPerAlbum,
+      defaultModel
     } = req.body;
 
     const numericPrice = parseFloat(String(price || '').replace(',', '.'));
@@ -471,6 +472,7 @@ router.post('/products/import-yupoo', verifyAdminToken, async (req, res) => {
     const isCustomizable = parseBooleanFlag(customizable, 1);
     const photosLimit = Math.min(Math.max(1, parseInt(maxPhotosPerAlbum, 10) || 4), 5);
     const albumsLimit = Math.min(Math.max(1, parseInt(maxAlbums, 10) || 10), 30);
+    const modelPref = defaultModel === 'Jogador' || defaultModel === 'Torcedor' ? defaultModel : 'auto';
 
     const albumUrls = await resolveAlbumUrls(urls, albumsLimit);
 
@@ -480,14 +482,14 @@ router.post('/products/import-yupoo', verifyAdminToken, async (req, res) => {
     for (let i = 0; i < albumUrls.length; i++) {
       const albumUrl = albumUrls[i];
       try {
-        const album = await scrapeYupooAlbum(albumUrl, uploadDir, photosLimit);
+        const album = await scrapeYupooAlbum(albumUrl, uploadDir, photosLimit, modelPref);
 
         const result = await dbRun(
           `INSERT INTO products (name, description, category, image, images, price, promo_price, sizes, available, customizable, stock)
            VALUES (?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?)`,
           [
             album.title,
-            'Tecido respirável de alta performance com acabamento oficial.',
+            album.description || 'Tecido respirável de alta performance com acabamento oficial.',
             targetCategory,
             album.images[0],
             JSON.stringify(album.images),
@@ -502,6 +504,7 @@ router.post('/products/import-yupoo', verifyAdminToken, async (req, res) => {
         imported.push({
           id: result.id,
           name: album.title,
+          meta: album.meta,
           photosCount: album.images.length
         });
       } catch (albumErr) {
@@ -530,6 +533,52 @@ router.post('/products/import-yupoo', verifyAdminToken, async (req, res) => {
   } catch (err) {
     console.error('[ERRO POST /api/products/import-yupoo]:', err);
     res.status(400).json({ error: err.message || 'Erro ao importar álbuns do Yupoo.' });
+  }
+});
+
+// POST /api/products/bulk-delete — Exclui vários produtos selecionados em massa (Protegido)
+router.post('/products/bulk-delete', verifyAdminToken, async (req, res) => {
+  try {
+    const rawIds = Array.isArray(req.body.ids) ? req.body.ids : [];
+    const ids = [...new Set(rawIds.map((v) => parseInt(v, 10)).filter((n) => !isNaN(n) && n > 0))];
+
+    if (ids.length === 0) {
+      return res.status(400).json({ error: 'Selecione pelo menos um produto para excluir.' });
+    }
+
+    const placeholders = ids.map(() => '?').join(',');
+    const existingRows = await dbAll(`SELECT id, images FROM products WHERE id IN (${placeholders})`, ids);
+
+    if (existingRows.length === 0) {
+      return res.status(404).json({ error: 'Nenhum dos produtos selecionados foi encontrado.' });
+    }
+
+    // Remove imagens locais associadas na pasta public/uploads/
+    for (const row of existingRows) {
+      try {
+        const imgs = JSON.parse(row.images);
+        if (Array.isArray(imgs)) {
+          imgs.forEach((imgPath) => {
+            if (typeof imgPath === 'string' && imgPath.startsWith('/uploads/')) {
+              const fullFilePath = path.join(__dirname, '../../public', imgPath);
+              if (fs.existsSync(fullFilePath)) {
+                fs.unlinkSync(fullFilePath);
+              }
+            }
+          });
+        }
+      } catch {}
+    }
+
+    await dbRun(`DELETE FROM products WHERE id IN (${placeholders})`, ids);
+
+    res.json({
+      message: `${existingRows.length} ${existingRows.length === 1 ? 'produto excluído' : 'produtos excluídos'} com sucesso!`,
+      deletedCount: existingRows.length
+    });
+  } catch (err) {
+    console.error('[ERRO POST /api/products/bulk-delete]:', err);
+    res.status(500).json({ error: 'Erro ao excluir produtos em massa.' });
   }
 });
 

@@ -50,7 +50,142 @@ function cleanAlbumTitle(rawTitle) {
   if (!title || title.length < 2) {
     title = 'Produto Importado Yupoo';
   }
-  return title.slice(0, 120);
+  return title.slice(0, 140);
+}
+
+/**
+ * Analisa o título bruto do Yupoo e extrai:
+ * - Time / Seleção
+ * - Ano / Temporada (ex: 26/27, 2026, 1998)
+ * - Uniforme (Camisa 1, Camisa 2, Camisa 3, Edição Especial)
+ * - Modelo (Jogador ou Torcedor)
+ */
+function parseJerseyMetadata(rawTitle, defaultModel = 'auto') {
+  const original = cleanAlbumTitle(rawTitle);
+
+  // 1. Detecta tipo de peça
+  const isShorts = /\b(shorts?|bermuda|cal[çc][ãa]o)\b/i.test(original);
+  const isKit = /\b(kit|set|conjunto|tracksuit|kids\s*kit|infantil)\b/i.test(original);
+  const isLongSleeve = /\b(long\s*sleeve|manga\s*longa|ls)\b/i.test(original);
+  const isRetro = /\b(retr[ôo]|vintage|classic)\b/i.test(original);
+  const isTank = /\b(tank|regata|nba|swingman|basketball)\b/i.test(original);
+
+  // 2. Detecta Modelo: Jogador vs Torcedor
+  let model = null;
+  if (/\b(player(\s*version)?|authentic|match(\s*issue)?|jogador|pro\s*version)\b/i.test(original)) {
+    model = 'Jogador';
+  } else if (/\b(fan(s)?(\s*version)?|stadium|torcedor|replica)\b/i.test(original)) {
+    model = 'Torcedor';
+  } else if (defaultModel === 'Jogador' || defaultModel === 'Torcedor') {
+    model = defaultModel;
+  } else {
+    model = 'Torcedor';
+  }
+
+  // 3. Detecta Uniforme: Camisa 1, 2, 3 ou Edição Especial
+  let edition = '';
+  if (
+    /\b(special(\s*edition)?|limited|anniversary|commemorative|edi[çc][ãa]o\s*especial|especial|all\s*black|blackout|dragon|chinese\s*new\s*year|pre[\s-]*match|fourth|4th|quarta)\b/i.test(
+      original
+    )
+  ) {
+    edition = 'Edição Especial';
+  } else if (/\b(third|3rd|terceira|camisa\s*3|uniforme\s*3|iii)\b/i.test(original)) {
+    edition = 'Camisa 3';
+  } else if (/\b(away|2nd|reserva|visitante|camisa\s*2|uniforme\s*2|ii)\b/i.test(original)) {
+    edition = 'Camisa 2';
+  } else if (/\b(home|1st|titular|principal|camisa\s*1|uniforme\s*1)\b/i.test(original)) {
+    edition = 'Camisa 1';
+  } else if (/\b(goalkeeper|gk|goleiro)\b/i.test(original)) {
+    edition = 'Goleiro';
+  } else if (/\b(training|treino)\b/i.test(original)) {
+    edition = 'Treino';
+  }
+
+  // 4. Detecta Ano / Temporada (ex: 2025/2026, 25/26, 26-27, 2026, 1980)
+  let year = '';
+  const seasonMatch = original.match(/\b((?:19|20)?\d{2})\s*[\/\-]\s*((?:19|20)?\d{2})\b/);
+  if (seasonMatch) {
+    const y1 = seasonMatch[1].length === 4 ? seasonMatch[1].slice(2) : seasonMatch[1];
+    const y2 = seasonMatch[2].length === 4 ? seasonMatch[2].slice(2) : seasonMatch[2];
+    year = `${y1}/${y2}`;
+  } else {
+    const singleYearMatch = original.match(/\b(19[5-9]\d|20[0-3]\d)\b/);
+    if (singleYearMatch) {
+      year = singleYearMatch[1];
+    }
+  }
+
+  // 5. Limpa o Nome do Time removendo tags de tamanho, ano, tipo e termos em inglês
+  let team = original
+    .replace(/\b((?:19|20)?\d{2})\s*[\/\-]\s*((?:19|20)?\d{2})\b/g, ' ')
+    .replace(/\b(19[5-9]\d|20[0-3]\d)\b/g, ' ')
+    .replace(/\b(X?S|M|L|X{1,4}L|[2-5]XL|P|G|GG|XG)\s*[-–~\/]\s*(X?S|M|L|X{1,4}L|[2-5]XL|P|G|GG|XG)\b/gi, ' ')
+    .replace(/\b(player(\s*version)?|fan(s)?(\s*version)?|authentic|stadium|match(\s*issue)?|pro\s*version|thai\s*quality|aaa\+?)\b/gi, ' ')
+    .replace(/\b(home|away|third|fourth|1st|2nd|3rd|4th|special(\s*edition)?|limited|anniversary|commemorative|pre[\s-]*match|training|goalkeeper|gk)\b/gi, ' ')
+    .replace(/\b(retro|vintage|classic|long\s*sleeve|short\s*sleeve|jersey|jerseys|shirt|t-?shirt|soccer|football|shorts?|kit|set|camisa|bermuda|jogador|torcedor|edi[çc][ãa]o\s*especial|manga\s*longa)\b/gi, ' ')
+    .replace(/[|•()\[\]_,]+/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+
+  if (!team || team.length < 2) {
+    team = original.slice(0, 60);
+  }
+
+  // Capitalização limpa do nome do time
+  team = team
+    .split(' ')
+    .map((w) => {
+      if (['da', 'de', 'do', 'dos', 'das', 'e', 'del', 'la'].includes(w.toLowerCase())) return w.toLowerCase();
+      if (/^[A-Z]{2,4}$/.test(w)) return w;
+      return w.charAt(0).toUpperCase() + w.slice(1).toLowerCase();
+    })
+    .join(' ');
+
+  // 6. Monta nome profissional padronizado em PT-BR
+  let prefix = 'Camisa';
+  if (isShorts && !isKit) {
+    prefix = isRetro ? 'Shorts Retrô' : 'Shorts';
+  } else if (isKit) {
+    prefix = 'Kit';
+  } else if (isTank) {
+    prefix = 'Regata';
+  } else if (edition === 'Camisa 1' || edition === 'Camisa 2' || edition === 'Camisa 3') {
+    prefix = edition;
+  }
+
+  const nameParts = [prefix, team];
+  if (year) nameParts.push(year);
+  if (isRetro && !prefix.includes('Retrô')) nameParts.push('Retrô');
+  if (isLongSleeve) nameParts.push('Manga Longa');
+  if (edition && !prefix.startsWith('Camisa ')) {
+    if (isShorts && edition.startsWith('Camisa ')) {
+      nameParts.push(edition.replace('Camisa', 'Uniforme'));
+    } else {
+      nameParts.push(edition);
+    }
+  }
+  if (!isShorts && !isTank) {
+    nameParts.push(`(${model})`);
+  }
+
+  const formattedName = nameParts.join(' ').replace(/\s+/g, ' ').trim().slice(0, 140);
+
+  const descParts = [`Time: ${team}`];
+  if (year) descParts.push(`Ano/Temporada: ${year}`);
+  if (edition) descParts.push(`Uniforme: ${edition}`);
+  if (!isShorts && !isTank) descParts.push(`Modelo: ${model}`);
+  const formattedDescription = `${descParts.join(' | ')} • Tecido respirável de alta performance com acabamento oficial.`;
+
+  return {
+    originalTitle: original,
+    team,
+    year,
+    edition: edition || 'Padrão',
+    model,
+    formattedName,
+    formattedDescription
+  };
 }
 
 function sleep(ms) {
@@ -311,7 +446,7 @@ async function resolveAlbumUrls(rawUrlsInput, maxAlbums = 15) {
   return albumUrls;
 }
 
-async function scrapeYupooAlbum(albumUrl, uploadDir, maxPhotos = 5) {
+async function scrapeYupooAlbum(albumUrl, uploadDir, maxPhotos = 5, defaultModel = 'auto') {
   const { html } = await fetchHtml(albumUrl);
   const { title, imageUrls } = extractAlbumDataFromHtml(html, maxPhotos);
 
@@ -333,14 +468,19 @@ async function scrapeYupooAlbum(albumUrl, uploadDir, maxPhotos = 5) {
     throw new Error(`Não foi possível baixar as fotos do álbum "${title}".`);
   }
 
+  const meta = parseJerseyMetadata(title, defaultModel);
+
   return {
-    title,
+    title: meta.formattedName,
+    description: meta.formattedDescription,
+    meta,
     images: localPaths
   };
 }
 
 module.exports = {
   assertValidYupooUrl,
+  parseJerseyMetadata,
   extractAlbumDataFromHtml,
   resolveAlbumUrls,
   scrapeYupooAlbum,
