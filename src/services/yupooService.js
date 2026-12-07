@@ -30,14 +30,18 @@ function assertValidYupooUrl(rawUrl) {
   return parsed;
 }
 
+const crypto = require('crypto');
+
 function decodeHtmlEntities(str) {
   return String(str || '')
-    .replace(/&amp;/g, '&')
-    .replace(/&quot;/g, '"')
-    .replace(/&#39;/g, "'")
-    .replace(/&lt;/g, '<')
-    .replace(/&gt;/g, '>')
-    .replace(/&nbsp;/g, ' ')
+    .replace(/&#x([0-9a-f]+);/gi, (_, hex) => String.fromCharCode(parseInt(hex, 16)))
+    .replace(/&#(\d+);/g, (_, dec) => String.fromCharCode(parseInt(dec, 10)))
+    .replace(/&amp;/gi, '&')
+    .replace(/&quot;/gi, '"')
+    .replace(/&apos;/gi, "'")
+    .replace(/&lt;/gi, '<')
+    .replace(/&gt;/gi, '>')
+    .replace(/&nbsp;/gi, ' ')
     .trim();
 }
 
@@ -233,12 +237,35 @@ function parseJerseyMetadata(rawTitle, defaultModel = 'auto') {
   descParts.push(`Modelo: ${model}${isLongSleeve ? ' • Manga Longa' : ''}${isRetro && model !== 'Retrô' ? ' • Retrô' : ''}`);
   const formattedDescription = `${descParts.join(' | ')} • Qualidade premium com acabamento oficial.`;
 
+  // 7. Categoria sugerida automaticamente para separar Shorts, Feminino, Corta-Vento, Casacos, NBA, etc.
+  let suggestedCategory = 'Camisas de futebol';
+  if (isShorts && !isKit) {
+    suggestedCategory = 'Shorts e Bermudas';
+  } else if (isWindbreaker) {
+    suggestedCategory = 'Corta-Vento';
+  } else if (isJacket || isHoodie || isTracksuit) {
+    suggestedCategory = 'Casacos e Agasalhos';
+  } else if (isBasketball) {
+    suggestedCategory = 'NBA';
+  } else if (isWomen) {
+    suggestedCategory = 'Feminino';
+  } else if (isKids) {
+    suggestedCategory = 'Camisas infantis';
+  } else if (isKit) {
+    suggestedCategory = 'Kits camisa e bermuda';
+  } else if (isLongSleeve) {
+    suggestedCategory = 'Manga longa';
+  } else if (isRetro) {
+    suggestedCategory = 'Camisas retrô';
+  }
+
   return {
     originalTitle: original,
     team,
     year,
     edition: edition || 'Padrão',
     model,
+    suggestedCategory,
     formattedName,
     formattedDescription
   };
@@ -414,7 +441,7 @@ function extractAlbumDataFromHtml(html, maxPhotos = 5) {
   };
 }
 
-async function downloadYupooImage(imageUrl, uploadDir) {
+async function downloadYupooImage(imageUrl, uploadDir, seenHashes = null) {
   const parsed = assertValidYupooUrl(imageUrl);
   const res = await fetch(parsed.toString(), {
     headers: {
@@ -444,6 +471,15 @@ async function downloadYupooImage(imageUrl, uploadDir) {
   }
   if (buffer.length > 6 * 1024 * 1024) {
     throw new Error('Imagem maior que o limite de 6MB.');
+  }
+
+  // Deduplica por conteúdo real (SHA-256) para nunca salvar a mesma foto 2 vezes
+  if (seenHashes) {
+    const hash = crypto.createHash('sha256').update(buffer).digest('hex');
+    if (seenHashes.has(hash)) {
+      return null;
+    }
+    seenHashes.add(hash);
   }
 
   if (!fs.existsSync(uploadDir)) {
@@ -502,7 +538,7 @@ async function resolveAlbumUrls(rawUrlsInput, maxAlbums = 15) {
   return albumUrls;
 }
 
-async function scrapeYupooAlbum(albumUrl, uploadDir, maxPhotos = 5, defaultModel = 'auto') {
+async function scrapeYupooAlbum(albumUrl, uploadDir, maxPhotos = 25, defaultModel = 'auto') {
   const { html } = await fetchHtml(albumUrl);
   const { title, imageUrls } = extractAlbumDataFromHtml(html, maxPhotos);
 
@@ -511,10 +547,13 @@ async function scrapeYupooAlbum(albumUrl, uploadDir, maxPhotos = 5, defaultModel
   }
 
   const localPaths = [];
+  const seenHashes = new Set();
   for (const imgUrl of imageUrls) {
     try {
-      const savedPath = await downloadYupooImage(imgUrl, uploadDir);
-      localPaths.push(savedPath);
+      const savedPath = await downloadYupooImage(imgUrl, uploadDir, seenHashes);
+      if (savedPath) {
+        localPaths.push(savedPath);
+      }
     } catch {
       // Pula foto com erro e tenta a próxima
     }
@@ -529,6 +568,7 @@ async function scrapeYupooAlbum(albumUrl, uploadDir, maxPhotos = 5, defaultModel
   return {
     title: meta.formattedName,
     description: meta.formattedDescription,
+    suggestedCategory: meta.suggestedCategory,
     meta,
     images: localPaths
   };

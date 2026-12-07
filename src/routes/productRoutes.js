@@ -466,11 +466,11 @@ router.post('/products/import-yupoo', verifyAdminToken, async (req, res) => {
         : null;
     const numericPromo = rawPromo && !isNaN(rawPromo) && rawPromo > 0 && rawPromo < numericPrice ? rawPromo : null;
 
-    const targetCategory = String(category || 'Camisas de futebol').trim();
+    const targetCategory = String(category || 'auto').trim();
     const numericStock = Math.max(0, parseInt(stock, 10) || 10);
     const parsedSizes = parseSizesInput(sizes);
     const isCustomizable = parseBooleanFlag(customizable, 1);
-    const photosLimit = Math.min(Math.max(1, parseInt(maxPhotosPerAlbum, 10) || 4), 5);
+    const photosLimit = Math.min(Math.max(1, parseInt(maxPhotosPerAlbum, 10) || 25), 30);
     const albumsLimit = Math.min(Math.max(1, parseInt(maxAlbums, 10) || 10), 30);
     const allowedModels = [
       'auto',
@@ -500,13 +500,21 @@ router.post('/products/import-yupoo', verifyAdminToken, async (req, res) => {
       try {
         const album = await scrapeYupooAlbum(albumUrl, uploadDir, photosLimit, modelPref);
 
+        // Se Categoria = Automática, ou se detectou Shorts/Bermudas, envia direto para a aba correta
+        let finalCategory = targetCategory;
+        if (targetCategory === 'auto' || targetCategory === '') {
+          finalCategory = album.suggestedCategory || 'Camisas de futebol';
+        } else if (album.suggestedCategory === 'Shorts e Bermudas') {
+          finalCategory = 'Shorts e Bermudas';
+        }
+
         const result = await dbRun(
           `INSERT INTO products (name, description, category, image, images, price, promo_price, sizes, available, customizable, stock)
            VALUES (?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?)`,
           [
             album.title,
             album.description || 'Tecido respirável de alta performance com acabamento oficial.',
-            targetCategory,
+            finalCategory,
             album.images[0],
             JSON.stringify(album.images),
             numericPrice,

@@ -386,7 +386,9 @@ async function loadProductsAndStock() {
     const bulkCatSelect = document.getElementById('bulkDefaultCategory');
     if (bulkCatSelect) bulkCatSelect.innerHTML = optionsHtml;
     const yupooCatSelect = document.getElementById('yupooCategory');
-    if (yupooCatSelect) yupooCatSelect.innerHTML = optionsHtml;
+    if (yupooCatSelect) {
+      yupooCatSelect.innerHTML = `<option value="auto">Automática (separa Shorts, Feminino...)</option>${optionsHtml}`;
+    }
   }
 
   if (!prodRes.ok) return;
