@@ -472,7 +472,61 @@ function editProduct(id) {
     cb.checked = p.sizes.includes(cb.value);
   });
 
-  window.scrollTo({ top: 0, behavior: 'smooth' });
+  renderEditProductGallery(p);
+  document.getElementById('adminProductForm')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+}
+
+function renderEditProductGallery(product) {
+  const box = document.getElementById('editProductGallery');
+  if (!box) return;
+  const imgs = Array.isArray(product.images) && product.images.length > 0 ? product.images : [product.image];
+  if (imgs.length <= 1) {
+    box.style.display = 'none';
+    box.innerHTML = '';
+    return;
+  }
+
+  box.style.display = 'block';
+  box.innerHTML = `
+    <small style="display:block; color:var(--text-sub); margin-bottom:6px; font-size:0.76rem;">
+      Galeria atual (clique em "Usar Capa" para definir a foto da frente):
+    </small>
+    <div style="display:flex; gap:8px; flex-wrap:wrap;">
+      ${imgs
+        .map(
+          (url, idx) => `
+          <div style="display:flex; flex-direction:column; align-items:center; gap:4px; background:var(--bg-dark); padding:6px; border-radius:6px; border:1px solid ${
+            idx === 0 ? 'var(--green)' : 'var(--border-color)'
+          };">
+            <img src="${escHtml(url)}" alt="Foto ${idx + 1}" style="width:54px; height:54px; object-fit:cover; border-radius:4px;" />
+            ${
+              idx === 0
+                ? `<span style="font-size:0.68rem; color:var(--green); font-weight:800;">CAPA (FRENTE)</span>`
+                : `<button type="button" class="btn-secondary" style="padding:2px 6px; min-height:24px; font-size:0.68rem;" onclick="setProductCoverPhoto(${Number(product.id)}, ${idx})">Usar Capa</button>`
+            }
+          </div>
+        `
+        )
+        .join('')}
+    </div>
+  `;
+}
+
+async function setProductCoverPhoto(productId, index) {
+  const res = await apiFetch(`/api/products/${productId}/cover`, {
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ index })
+  });
+  const data = await res.json();
+  if (res.ok) {
+    showAdminToast(data.message || 'Capa atualizada!');
+    await loadProductsAndStock();
+    const updated = cachedProducts.find((item) => item.id === productId);
+    if (updated) renderEditProductGallery(updated);
+  } else {
+    showAdminToast(data.error || 'Erro ao trocar capa.');
+  }
 }
 
 function resetProductForm() {
@@ -484,6 +538,11 @@ function resetProductForm() {
   document.getElementById('pCustomizable').checked = true;
   document.getElementById('saveProdSubmitBtn').textContent = 'Salvar Produto';
   document.getElementById('cancelProdEditBtn').style.display = 'none';
+  const box = document.getElementById('editProductGallery');
+  if (box) {
+    box.style.display = 'none';
+    box.innerHTML = '';
+  }
 }
 
 async function removeProduct(id, name) {

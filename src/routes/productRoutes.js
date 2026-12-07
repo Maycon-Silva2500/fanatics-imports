@@ -284,6 +284,45 @@ router.put('/products/:id', verifyAdminToken, upload.array('photos', 5), async (
   }
 });
 
+// PATCH /api/products/:id/cover — Define qual foto da galeria será a capa (frente)
+router.patch('/products/:id/cover', verifyAdminToken, async (req, res) => {
+  try {
+    const existing = await dbGet(`SELECT * FROM products WHERE id = ?`, [req.params.id]);
+    if (!existing) {
+      return res.status(404).json({ error: 'Produto não encontrado.' });
+    }
+
+    let imgs = [];
+    try {
+      imgs = JSON.parse(existing.images);
+    } catch {
+      imgs = [existing.image];
+    }
+
+    const index = parseInt(req.body.index, 10);
+    if (isNaN(index) || index < 0 || index >= imgs.length) {
+      return res.status(400).json({ error: 'Índice de foto inválido.' });
+    }
+
+    const [chosen] = imgs.splice(index, 1);
+    const reordered = [chosen, ...imgs];
+
+    await dbRun(
+      `UPDATE products SET image = ?, images = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?`,
+      [reordered[0], JSON.stringify(reordered), req.params.id]
+    );
+
+    const updated = await dbGet(`SELECT * FROM products WHERE id = ?`, [req.params.id]);
+    res.json({
+      message: 'Foto de capa atualizada com sucesso!',
+      product: formatProductRow(updated)
+    });
+  } catch (err) {
+    console.error('[ERRO PATCH /api/products/:id/cover]:', err);
+    res.status(500).json({ error: 'Erro ao trocar foto de capa.' });
+  }
+});
+
 // DELETE /api/products/:id — Excluir produto (Protegido)
 router.delete('/products/:id', verifyAdminToken, async (req, res) => {
   try {

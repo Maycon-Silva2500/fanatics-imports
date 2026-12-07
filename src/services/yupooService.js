@@ -1,5 +1,5 @@
 /**
- * FANATICS IMPORTS — IMPORTADOR DE ÁLBUNS YUPOO PARA O CATÁLOGO
+ * FANATICS IMPORTS — IMPORTADOR DE ÁLBUNS YUPOO (CAPA/FRENTE PRIMEIRO + VERSO)
  * Desenvolvido por Maycon Silva
  */
 
@@ -101,11 +101,21 @@ function normalizeYupooImageUrl(rawSrc) {
     if (!u.hostname.toLowerCase().endsWith('yupoo.com')) return null;
     if (/avatar|logo|icon|default|placeholder/i.test(u.pathname)) return null;
     if (!/\.(jpe?g|png|webp)(\?|$)/i.test(u.pathname)) return null;
-    // Prefere versão média/grande em vez de miniatura "small"
-    src = src.replace(/\/small\.(jpe?g|png|webp)/i, '/medium.$1');
+    // Converte miniaturas (small / square) para qualidade média/boa
+    src = src.replace(/\/(small|square)\.(jpe?g|png|webp)/i, '/medium.$2');
     return src;
   } catch {
     return null;
+  }
+}
+
+// Chave única da imagem no Yupoo (ignora diferença entre small/medium/big/square)
+function getYupooImageKey(url) {
+  try {
+    const u = new URL(url);
+    return u.pathname.replace(/\/(small|medium|big|square|raw)\.(jpe?g|png|webp)$/i, '').toLowerCase();
+  } catch {
+    return String(url || '').toLowerCase();
   }
 }
 
@@ -130,30 +140,86 @@ function extractAlbumDataFromHtml(html, maxPhotos = 5) {
     }
   }
 
-  // 2. Extrai URLs de fotos (prioriza data-origin-src e data-src do Yupoo)
-  const foundUrls = new Set();
-  const attrPatterns = [
-    /data-origin-src=["']([^"']+)["']/gi,
-    /data-src=["']([^"']+)["']/gi,
-    /https?:\/\/photo\.yupoo\.com\/[^\s"'<>]+?\.(?:jpe?g|png|webp)/gi
+  // 2. Extrai a foto oficial de CAPA do álbum (normalmente a foto da FRENTE definida pelo fornecedor)
+  let coverUrl = null;
+  const coverPatterns = [
+    /class=["'][^"']*showalbumheader__gallerycover[^"']*["'][\s\S]{0,600}?(?:data-origin-src|data-src|src)=["']([^"']+)["']/i,
+    /<meta[^>]*property=["']og:image["'][^>]*content=["']([^"']+)["']/i
   ];
 
-  for (const rx of attrPatterns) {
-    let m;
-    while ((m = rx.exec(html)) !== null) {
-      const raw = m[1] || m[0];
-      const normalized = normalizeYupooImageUrl(raw);
+  for (const rx of coverPatterns) {
+    const m = html.match(rx);
+    if (m && m[1]) {
+      const normalized = normalizeYupooImageUrl(m[1]);
       if (normalized) {
-        foundUrls.add(normalized);
-        if (foundUrls.size >= maxPhotos) break;
+        coverUrl = normalized;
+        break;
       }
     }
-    if (foundUrls.size >= maxPhotos) break;
+  }
+
+  // 3. Extrai todas as fotos da galeria do álbum na ordem do HTML (preservando metadados se houver)
+  const galleryList = [];
+  const seenKeys = new Set();
+
+  const pushGalleryUrl = (rawUrl) => {
+    const normalized = normalizeYupooImageUrl(rawUrl);
+    if (!normalized) return;
+    const key = getYupooImageKey(normalized);
+    if (!seenKeys.has(key)) {
+      seenKeys.add(key);
+      galleryList.push({ url: normalized, key });
+    }
+  };
+
+  // Prioriza data-origin-src dentro da galeria principal
+  let m;
+  const originRx = /data-origin-src=["']([^"']+)["']/gi;
+  while ((m = originRx.exec(html)) !== null) {
+    pushGalleryUrl(m[1]);
+  }
+  if (galleryList.length === 0) {
+    const srcRx = /data-src=["']([^"']+)["']/gi;
+    while ((m = srcRx.exec(html)) !== null) {
+      pushGalleryUrl(m[1]);
+    }
+  }
+  if (galleryList.length === 0) {
+    const rawPhotoRx = /https?:\/\/photo\.yupoo\.com\/[^\s"'<>]+?\.(?:jpe?g|png|webp)/gi;
+    while ((m = rawPhotoRx.exec(html)) !== null) {
+      pushGalleryUrl(m[0]);
+    }
+  }
+
+  // 4. Ordenação inteligente: FRENTE (Capa) primeiro, VERSO em seguida!
+  let orderedUrls = [];
+
+  if (coverUrl) {
+    const coverKey = getYupooImageKey(coverUrl);
+    const coverIdx = galleryList.findIndex((item) => item.key === coverKey);
+
+    if (coverIdx === galleryList.length - 1 && galleryList.length > 1) {
+      // Muitos fornecedores sobem Frente -> Verso -> Detalhes e o Yupoo exibe do último para o primeiro.
+      // Se a capa oficial é a ÚLTIMA da lista, invertemos a galeria para ficar: Frente (1ª), Verso (2ª), Detalhes...
+      orderedUrls = [...galleryList].reverse().map((i) => i.url);
+    } else if (coverIdx > 0) {
+      // Coloca a foto de capa (frente) em 1º lugar e mantém as demais logo depois (incluindo o verso)
+      const coverItem = galleryList[coverIdx];
+      const remaining = galleryList.filter((_, idx) => idx !== coverIdx);
+      orderedUrls = [coverItem.url, ...remaining.map((i) => i.url)];
+    } else if (coverIdx === 0) {
+      orderedUrls = galleryList.map((i) => i.url);
+    } else {
+      // Capa não apareceu na galeria: coloca a capa como 1ª foto e o resto em seguida
+      orderedUrls = [coverUrl, ...galleryList.map((i) => i.url)];
+    }
+  } else {
+    orderedUrls = galleryList.map((i) => i.url);
   }
 
   return {
     title: title || 'Produto Importado Yupoo',
-    imageUrls: Array.from(foundUrls).slice(0, maxPhotos)
+    imageUrls: orderedUrls.slice(0, maxPhotos)
   };
 }
 
@@ -227,7 +293,6 @@ async function resolveAlbumUrls(rawUrlsInput, maxAlbums = 15) {
         albumUrls.push(full);
       }
     } else {
-      // Página de categoria ou listagem de álbuns do fornecedor
       const { html, origin } = await fetchHtml(parsed.toString());
       const extracted = extractAlbumLinksFromHtml(html, origin, cap - albumUrls.length);
       for (const link of extracted) {
@@ -276,6 +341,7 @@ async function scrapeYupooAlbum(albumUrl, uploadDir, maxPhotos = 5) {
 
 module.exports = {
   assertValidYupooUrl,
+  extractAlbumDataFromHtml,
   resolveAlbumUrls,
   scrapeYupooAlbum,
   sleep
