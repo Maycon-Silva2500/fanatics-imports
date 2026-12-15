@@ -192,6 +192,11 @@ function updateCartUI() {
 
   const badge = document.getElementById('cartCountBadge');
   if (badge) badge.textContent = totalItems;
+  const mobileBadge = document.getElementById('mobileNavCartBadge');
+  if (mobileBadge) {
+    mobileBadge.textContent = totalItems;
+    mobileBadge.style.display = totalItems > 0 ? 'inline-flex' : 'none';
+  }
 
   const container = document.getElementById('cartItemsContainer');
   const totalEl = document.getElementById('cartTotalValue');

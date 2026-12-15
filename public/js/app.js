@@ -40,8 +40,14 @@ function saveFavorites(set) {
 }
 
 function updateFavCountBadge() {
+  const count = getFavorites().size;
   const badge = document.getElementById('favCountBadge');
-  if (badge) badge.textContent = getFavorites().size;
+  if (badge) badge.textContent = count;
+  const mobileFavBadge = document.getElementById('mobileNavFavBadge');
+  if (mobileFavBadge) {
+    mobileFavBadge.textContent = count;
+    mobileFavBadge.style.display = count > 0 ? 'inline-flex' : 'none';
+  }
 }
 
 function toggleFavorite(productId, event) {
@@ -604,11 +610,27 @@ document.addEventListener('DOMContentLoaded', () => {
   }
 
   const searchInput = document.getElementById('searchInput');
+  const clearSearchBtn = document.getElementById('clearSearchBtn');
   if (searchInput) {
+    const syncClearBtn = () => {
+      if (clearSearchBtn) {
+        clearSearchBtn.classList.toggle('visible', searchInput.value.trim().length > 0);
+      }
+    };
     searchInput.addEventListener('input', (e) => {
       searchTerm = e.target.value;
+      syncClearBtn();
       renderProducts();
     });
+    if (clearSearchBtn) {
+      clearSearchBtn.addEventListener('click', () => {
+        searchInput.value = '';
+        searchTerm = '';
+        syncClearBtn();
+        renderProducts();
+        searchInput.focus();
+      });
+    }
   }
 
   const sortSelect = document.getElementById('sortSelect');
@@ -620,11 +642,74 @@ document.addEventListener('DOMContentLoaded', () => {
   }
 
   const favFilterBtn = document.getElementById('favoritesFilterBtn');
+  const mobileNavHome = document.getElementById('mobileNavHome');
+  const mobileNavSearch = document.getElementById('mobileNavSearch');
+  const mobileNavFav = document.getElementById('mobileNavFav');
+  const mobileNavCart = document.getElementById('mobileNavCart');
+
+  function setMobileNavActive(activeBtn) {
+    [mobileNavHome, mobileNavSearch, mobileNavFav, mobileNavCart].forEach((b) => {
+      if (b) b.classList.toggle('active', b === activeBtn);
+    });
+  }
+
   if (favFilterBtn) {
     favFilterBtn.addEventListener('click', () => {
       showOnlyFavorites = !showOnlyFavorites;
       favFilterBtn.classList.toggle('active', showOnlyFavorites);
+      if (mobileNavFav) mobileNavFav.classList.toggle('active', showOnlyFavorites);
       renderProducts();
+    });
+  }
+
+  if (mobileNavHome) {
+    mobileNavHome.addEventListener('click', () => {
+      showOnlyFavorites = false;
+      favFilterBtn?.classList.remove('active');
+      setMobileNavActive(mobileNavHome);
+      renderProducts();
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    });
+  }
+
+  if (mobileNavSearch) {
+    mobileNavSearch.addEventListener('click', () => {
+      setMobileNavActive(mobileNavSearch);
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+      setTimeout(() => {
+        searchInput?.focus();
+      }, 280);
+    });
+  }
+
+  if (mobileNavFav) {
+    mobileNavFav.addEventListener('click', () => {
+      showOnlyFavorites = !showOnlyFavorites;
+      favFilterBtn?.classList.toggle('active', showOnlyFavorites);
+      setMobileNavActive(showOnlyFavorites ? mobileNavFav : mobileNavHome);
+      renderProducts();
+      document.getElementById('catalogo')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    });
+  }
+
+  if (mobileNavCart) {
+    mobileNavCart.addEventListener('click', () => {
+      if (typeof openCartDrawer === 'function') openCartDrawer();
+    });
+  }
+
+  // Botão Voltar ao Topo
+  const backToTopBtn = document.getElementById('backToTopBtn');
+  if (backToTopBtn) {
+    window.addEventListener(
+      'scroll',
+      () => {
+        backToTopBtn.classList.toggle('visible', window.scrollY > 420);
+      },
+      { passive: true }
+    );
+    backToTopBtn.addEventListener('click', () => {
+      window.scrollTo({ top: 0, behavior: 'smooth' });
     });
   }
 
@@ -637,6 +722,33 @@ document.addEventListener('DOMContentLoaded', () => {
     modalOverlay.addEventListener('click', (e) => {
       if (e.target === modalOverlay) modalOverlay.classList.remove('open');
     });
+
+    // Swipe horizontal na foto do produto no celular
+    let touchStartX = 0;
+    let touchStartY = 0;
+    modalOverlay.addEventListener(
+      'touchstart',
+      (e) => {
+        if (e.touches.length !== 1) return;
+        touchStartX = e.touches[0].clientX;
+        touchStartY = e.touches[0].clientY;
+      },
+      { passive: true }
+    );
+    modalOverlay.addEventListener(
+      'touchend',
+      (e) => {
+        if (!e.changedTouches || e.changedTouches.length !== 1) return;
+        const target = e.target;
+        if (!target || !target.closest || !target.closest('.modal-img-box')) return;
+        const dx = e.changedTouches[0].clientX - touchStartX;
+        const dy = e.changedTouches[0].clientY - touchStartY;
+        if (Math.abs(dx) > 40 && Math.abs(dx) > Math.abs(dy)) {
+          stepModalPhoto(dx < 0 ? 1 : -1);
+        }
+      },
+      { passive: true }
+    );
   }
 
   const openSizeBtn = document.getElementById('openSizeGuideBtn');
