@@ -1556,3 +1556,205 @@ img {
   background: var(--danger);
   color: #ffffff;
 }
+
+
+/* ==========================================================================
+   RECURSOS PRO DA VITRINE — FAVORITOS, GALERIA COM SETAS, FRETE NO CARRINHO, AVALIAÇÕES & POLÍTICAS
+   ========================================================================== */
+.fav-btn {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  background: rgba(10, 10, 10, 0.78);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  color: #ffffff;
+  font-size: 1rem;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 3;
+  transition: transform 0.18s ease, background 0.18s ease, color 0.18s ease;
+}
+
+.fav-btn:hover {
+  transform: scale(1.08);
+  border-color: var(--green-primary);
+}
+
+.fav-btn.active {
+  color: #ff4d6d;
+  border-color: #ff4d6d;
+  background: rgba(255, 77, 109, 0.16);
+}
+
+.btn-fav-filter.active {
+  border-color: #ff4d6d !important;
+  color: #ff4d6d !important;
+  background: rgba(255, 77, 109, 0.12);
+}
+
+.modal-img-box {
+  position: relative;
+}
+
+.gallery-arrow {
+  position: absolute;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  background: rgba(10, 10, 10, 0.8);
+  color: #ffffff;
+  border: 1px solid var(--border-color);
+  font-size: 1.35rem;
+  line-height: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 4;
+  transition: var(--transition);
+}
+
+.gallery-arrow:hover {
+  border-color: var(--green-primary);
+  color: var(--green-primary);
+}
+
+.gallery-arrow.prev { left: 10px; }
+.gallery-arrow.next { right: 10px; }
+
+.gallery-counter {
+  position: absolute;
+  right: 10px;
+  bottom: 10px;
+  background: rgba(10, 10, 10, 0.82);
+  color: #ffffff;
+  font-size: 0.72rem;
+  font-weight: 700;
+  padding: 3px 8px;
+  border-radius: 99px;
+  border: 1px solid var(--border-color);
+}
+
+.modal-share-row {
+  display: flex;
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.btn-share-wa {
+  flex: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 10px 14px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border-color);
+  background: var(--bg-secondary);
+  color: var(--text-primary);
+  font-size: 0.84rem;
+  font-weight: 600;
+  transition: var(--transition);
+}
+
+.btn-share-wa:hover {
+  border-color: #25d366;
+  color: #25d366;
+}
+
+/* Barra de progresso de Frete Grátis no Carrinho */
+.free-ship-bar-box {
+  background: var(--bg-secondary);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-sm);
+  padding: 10px 12px;
+  margin-bottom: 12px;
+  font-size: 0.8rem;
+}
+
+.free-ship-track {
+  width: 100%;
+  height: 7px;
+  background: #262626;
+  border-radius: 99px;
+  overflow: hidden;
+  margin-top: 6px;
+}
+
+.free-ship-fill {
+  height: 100%;
+  background: var(--green-primary);
+  border-radius: 99px;
+  transition: width 0.3s ease;
+}
+
+/* Avaliações de Clientes */
+.reviews-section {
+  padding: 48px 0 12px;
+}
+
+.reviews-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 16px;
+  margin-top: 18px;
+}
+
+.review-card {
+  background: var(--bg-card);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-md);
+  padding: 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.review-stars {
+  color: #facc15;
+  font-size: 0.95rem;
+  letter-spacing: 2px;
+}
+
+.review-text {
+  font-size: 0.88rem;
+  color: var(--text-secondary);
+  line-height: 1.55;
+}
+
+.review-author {
+  margin-top: auto;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 0.8rem;
+  padding-top: 8px;
+  border-top: 1px solid var(--border-color);
+}
+
+.review-verified {
+  color: var(--green-primary);
+  font-weight: 700;
+  font-size: 0.74rem;
+}
+
+.policy-link {
+  color: var(--text-secondary);
+  cursor: pointer;
+  transition: color 0.2s ease;
+}
+
+.policy-link:hover {
+  color: var(--green-primary);
+}
+
+@media (max-width: 900px) {
+  .reviews-grid {
+    grid-template-columns: 1fr;
+  }
+}

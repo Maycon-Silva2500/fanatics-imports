@@ -10,6 +10,7 @@ const fs = require('fs');
 const { dbRun, dbGet, dbAll, runInTransaction, generateDefaultSvg } = require('../config/db');
 const { verifyAdminToken } = require('../middlewares/authMiddleware');
 const { resolveAlbumUrls, scrapeYupooAlbum, sleep } = require('../services/yupooService');
+const { persistUploadedDiskFile, deleteMediaByUrl } = require('../services/mediaService');
 
 const router = express.Router();
 
@@ -151,7 +152,7 @@ router.get('/products/:id', async (req, res) => {
 });
 
 // POST /api/products — Cadastrar novo produto (Protegido)
-router.post('/products', verifyAdminToken, upload.array('photos', 5), async (req, res) => {
+router.post('/products', verifyAdminToken, upload.array('photos', 20), async (req, res) => {
   try {
     const { name, description, category, price, promoPrice, sizes, available, customizable, stock, imageUrl } = req.body;
 
@@ -167,7 +168,11 @@ router.post('/products', verifyAdminToken, upload.array('photos', 5), async (req
     const numericPromo =
       promoPrice !== undefined && promoPrice !== '' && promoPrice !== 'null' ? parseFloat(promoPrice) : null;
 
-    const uploadedUrls = (req.files || []).map((file) => `/uploads/${file.filename}`);
+    const uploadedUrls = [];
+    for (const file of req.files || []) {
+      const url = await persistUploadedDiskFile(file);
+      if (url) uploadedUrls.push(url);
+    }
     if (imageUrl && imageUrl.trim() !== '') {
       uploadedUrls.push(imageUrl.trim());
     }
@@ -212,7 +217,7 @@ router.post('/products', verifyAdminToken, upload.array('photos', 5), async (req
 });
 
 // PUT /api/products/:id — Editar produto existente (Protegido)
-router.put('/products/:id', verifyAdminToken, upload.array('photos', 5), async (req, res) => {
+router.put('/products/:id', verifyAdminToken, upload.array('photos', 20), async (req, res) => {
   try {
     const existing = await dbGet(`SELECT * FROM products WHERE id = ?`, [req.params.id]);
     if (!existing) {
@@ -237,7 +242,11 @@ router.put('/products/:id', verifyAdminToken, upload.array('photos', 5), async (
       currentImages = [existing.image];
     }
 
-    const newUploadedUrls = (req.files || []).map((file) => `/uploads/${file.filename}`);
+    const newUploadedUrls = [];
+    for (const file of req.files || []) {
+      const url = await persistUploadedDiskFile(file);
+      if (url) newUploadedUrls.push(url);
+    }
     if (imageUrl && imageUrl.trim() !== '') {
       newUploadedUrls.push(imageUrl.trim());
     }
@@ -331,18 +340,13 @@ router.delete('/products/:id', verifyAdminToken, async (req, res) => {
       return res.status(404).json({ error: 'Produto não encontrado.' });
     }
 
-    // Remove imagens locais associadas na pasta public/uploads/
+    // Remove imagens locais e persistidas no banco
     try {
       const imgs = JSON.parse(existing.images);
       if (Array.isArray(imgs)) {
-        imgs.forEach((imgPath) => {
-          if (typeof imgPath === 'string' && imgPath.startsWith('/uploads/')) {
-            const fullFilePath = path.join(__dirname, '../../public', imgPath);
-            if (fs.existsSync(fullFilePath)) {
-              fs.unlinkSync(fullFilePath);
-            }
-          }
-        });
+        for (const imgPath of imgs) {
+          await deleteMediaByUrl(imgPath);
+        }
       }
     } catch {}
 
@@ -373,6 +377,10 @@ router.post('/products/bulk', verifyAdminToken, upload.array('photos', 50), asyn
     }
 
     const uploadedFiles = req.files || [];
+    const persistedUrls = [];
+    for (const file of uploadedFiles) {
+      persistedUrls.push(await persistUploadedDiskFile(file));
+    }
 
     const createdIds = await runInTransaction(async () => {
       const ids = [];
@@ -398,8 +406,8 @@ router.post('/products/bulk', verifyAdminToken, upload.array('photos', 50), asyn
         const description = String(raw.description || '').trim();
 
         let finalImages = [];
-        if (raw.fileIndex !== undefined && raw.fileIndex !== null && uploadedFiles[raw.fileIndex]) {
-          finalImages.push(`/uploads/${uploadedFiles[raw.fileIndex].filename}`);
+        if (raw.fileIndex !== undefined && raw.fileIndex !== null && persistedUrls[raw.fileIndex]) {
+          finalImages.push(persistedUrls[raw.fileIndex]);
         } else if (raw.imageUrl && String(raw.imageUrl).trim() !== '') {
           finalImages.push(String(raw.imageUrl).trim());
         } else {
@@ -577,19 +585,14 @@ router.post('/products/bulk-delete', verifyAdminToken, async (req, res) => {
       return res.status(404).json({ error: 'Nenhum dos produtos selecionados foi encontrado.' });
     }
 
-    // Remove imagens locais associadas na pasta public/uploads/
+    // Remove imagens locais e persistidas no banco
     for (const row of existingRows) {
       try {
         const imgs = JSON.parse(row.images);
         if (Array.isArray(imgs)) {
-          imgs.forEach((imgPath) => {
-            if (typeof imgPath === 'string' && imgPath.startsWith('/uploads/')) {
-              const fullFilePath = path.join(__dirname, '../../public', imgPath);
-              if (fs.existsSync(fullFilePath)) {
-                fs.unlinkSync(fullFilePath);
-              }
-            }
-          });
+          for (const imgPath of imgs) {
+            await deleteMediaByUrl(imgPath);
+          }
         }
       } catch {}
     }
@@ -603,6 +606,36 @@ router.post('/products/bulk-delete', verifyAdminToken, async (req, res) => {
   } catch (err) {
     console.error('[ERRO POST /api/products/bulk-delete]:', err);
     res.status(500).json({ error: 'Erro ao excluir produtos em massa.' });
+  }
+});
+
+// POST /api/products/bulk-category — Move vários produtos selecionados para outra categoria (Protegido)
+router.post('/products/bulk-category', verifyAdminToken, async (req, res) => {
+  try {
+    const rawIds = Array.isArray(req.body.ids) ? req.body.ids : [];
+    const ids = [...new Set(rawIds.map((v) => parseInt(v, 10)).filter((n) => !isNaN(n) && n > 0))];
+    const category = String(req.body.category || '').trim();
+
+    if (ids.length === 0) {
+      return res.status(400).json({ error: 'Selecione pelo menos um produto.' });
+    }
+    if (!category) {
+      return res.status(400).json({ error: 'Escolha a categoria de destino.' });
+    }
+
+    const placeholders = ids.map(() => '?').join(',');
+    await dbRun(
+      `UPDATE products SET category = ?, updated_at = CURRENT_TIMESTAMP WHERE id IN (${placeholders})`,
+      [category, ...ids]
+    );
+
+    res.json({
+      message: `${ids.length} ${ids.length === 1 ? 'produto movido' : 'produtos movidos'} para "${category}"!`,
+      updatedCount: ids.length
+    });
+  } catch (err) {
+    console.error('[ERRO POST /api/products/bulk-category]:', err);
+    res.status(500).json({ error: 'Erro ao mover produtos de categoria.' });
   }
 });
 

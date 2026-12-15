@@ -95,9 +95,9 @@ async function dbRun(sql, params = []) {
     let pgSql = translateSqlToPostgres(sql).trim();
     const isInsert = /^INSERT\s+INTO\s+/i.test(pgSql);
     const hasReturning = /\bRETURNING\b/i.test(pgSql);
-    const isSettingsTable = /^INSERT\s+INTO\s+settings\b/i.test(pgSql);
+    const hasNoIdCol = /^INSERT\s+INTO\s+(settings|media_files)\b/i.test(pgSql);
 
-    if (isInsert && !hasReturning && !isSettingsTable) {
+    if (isInsert && !hasReturning && !hasNoIdCol) {
       pgSql = `${pgSql} RETURNING id`;
     }
 
@@ -368,6 +368,12 @@ async function initPostgresSchema() {
       active INTEGER DEFAULT 1,
       expires_at TEXT,
       created_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP
+    )`,
+    `CREATE TABLE IF NOT EXISTS media_files (
+      filename TEXT PRIMARY KEY,
+      mime_type TEXT NOT NULL,
+      data_base64 TEXT NOT NULL,
+      created_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP
     )`
   ];
 
@@ -386,7 +392,8 @@ async function initPostgresSchema() {
     'payments',
     'whatsapp_logs',
     'settings',
-    'coupons'
+    'coupons',
+    'media_files'
   ];
   for (const tbl of tables) {
     await pgPool.query(`ALTER TABLE ${tbl} ENABLE ROW LEVEL SECURITY`);
@@ -563,6 +570,15 @@ async function initSqliteSchema() {
       used_count INTEGER DEFAULT 0,
       active INTEGER DEFAULT 1,
       expires_at TEXT,
+      created_at DATETIME DEFAULT CURRENT_TIMESTAMP
+    )
+  `);
+
+  await dbRun(`
+    CREATE TABLE IF NOT EXISTS media_files (
+      filename TEXT PRIMARY KEY,
+      mime_type TEXT NOT NULL,
+      data_base64 TEXT NOT NULL,
       created_at DATETIME DEFAULT CURRENT_TIMESTAMP
     )
   `);

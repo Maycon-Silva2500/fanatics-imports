@@ -389,52 +389,20 @@ async function loadProductsAndStock() {
     if (yupooCatSelect) {
       yupooCatSelect.innerHTML = `<option value="auto">Automática (separa Shorts, Feminino...)</option>${optionsHtml}`;
     }
+    const bulkMoveSelect = document.getElementById('bulkMoveCategorySelect');
+    if (bulkMoveSelect) bulkMoveSelect.innerHTML = optionsHtml;
+    const filterCatSelect = document.getElementById('adminProdCategoryFilter');
+    if (filterCatSelect) {
+      const prev = filterCatSelect.value || 'Todas';
+      filterCatSelect.innerHTML = `<option value="Todas">Todas as Categorias</option>${optionsHtml}`;
+      filterCatSelect.value = prev;
+    }
   }
 
   if (!prodRes.ok) return;
   cachedProducts = await prodRes.json();
 
-  const prodBody = document.getElementById('adminProductsBody');
-  prodBody.innerHTML = cachedProducts
-    .map((p) => {
-      const hasPromo = p.promoPrice && p.promoPrice < p.price;
-      return `
-        <tr>
-          <td style="text-align:center;">
-            <input type="checkbox" class="product-select-cb" value="${Number(p.id)}"
-              style="accent-color:var(--green); width:16px; height:16px; cursor:pointer;"
-              onchange="updateBulkDeleteBar()" />
-          </td>
-          <td><img src="${escHtml(p.image)}" alt="${escHtml(p.name)}" class="prod-thumb" /></td>
-          <td>
-            <strong>${escHtml(p.name)}</strong><br/>
-            <span style="font-size:0.75rem; color:var(--green);">${escHtml(p.category)}</span>
-          </td>
-          <td>
-            ${hasPromo ? `<span style="text-decoration:line-through; color:var(--text-muted); font-size:0.76rem;">${formatBRL(p.price)}</span><br/>` : ''}
-            <strong>${formatBRL(hasPromo ? p.promoPrice : p.price)}</strong>
-          </td>
-          <td>${Number(p.stock)} un.</td>
-          <td>
-            <span class="badge ${p.available && p.stock > 0 ? 'badge-green' : 'badge-danger'}">
-              ${p.available && p.stock > 0 ? 'Ativo' : 'Esgotado'}
-            </span>
-          </td>
-          <td>
-            <div style="display:flex; gap:6px; flex-wrap:wrap;">
-              <button type="button" class="btn-secondary" style="padding:5px 10px; min-height:36px; font-size:0.78rem;" onclick="editProduct(${Number(p.id)})">Editar</button>
-              <button type="button" class="btn-secondary" style="padding:5px 10px; min-height:36px; font-size:0.78rem;" onclick="duplicateProduct(${Number(p.id)})">Duplicar</button>
-              <button type="button" class="btn-danger-sm" onclick="removeProduct(${Number(p.id)}, '${escHtml(p.name).replace(/'/g, "\\'")}')">Excluir</button>
-            </div>
-          </td>
-        </tr>
-      `;
-    })
-    .join('');
-
-  const selectAllCb = document.getElementById('selectAllProductsCheckbox');
-  if (selectAllCb) selectAllCb.checked = false;
-  updateBulkDeleteBar();
+  renderAdminProductsTable();
 
   const stockBody = document.getElementById('stockTableBody');
   stockBody.innerHTML = cachedProducts
@@ -1552,6 +1520,7 @@ function getSelectedProductIds() {
 function updateBulkDeleteBar() {
   const selectedIds = getSelectedProductIds();
   const btn = document.getElementById('bulkDeleteProductsBtn');
+  const moveWrap = document.getElementById('bulkMoveCategoryWrap');
   const allCbs = document.querySelectorAll('.product-select-cb');
   const selectAllCb = document.getElementById('selectAllProductsCheckbox');
 
@@ -1562,6 +1531,10 @@ function updateBulkDeleteBar() {
     } else {
       btn.style.display = 'none';
     }
+  }
+
+  if (moveWrap) {
+    moveWrap.style.display = selectedIds.length > 0 ? 'inline-flex' : 'none';
   }
 
   if (selectAllCb && allCbs.length > 0) {
@@ -1610,3 +1583,90 @@ async function deleteSelectedProducts() {
     updateBulkDeleteBar();
   }
 }
+
+function renderAdminProductsTable() {
+  const prodBody = document.getElementById('adminProductsBody');
+  if (!prodBody) return;
+
+  const term = (document.getElementById('adminProdSearchInput')?.value || '').trim().toLowerCase();
+  const catFilter = document.getElementById('adminProdCategoryFilter')?.value || 'Todas';
+
+  const filtered = cachedProducts.filter((p) => {
+    const matchCat = catFilter === 'Todas' || p.category === catFilter;
+    const matchSearch =
+      !term ||
+      p.name.toLowerCase().includes(term) ||
+      p.category.toLowerCase().includes(term) ||
+      (p.description && p.description.toLowerCase().includes(term));
+    return matchCat && matchSearch;
+  });
+
+  if (filtered.length === 0) {
+    prodBody.innerHTML = `<tr><td colspan="7" style="text-align:center; padding:24px; color:var(--text-sub);">Nenhum produto encontrado para o filtro atual.</td></tr>`;
+  } else {
+    prodBody.innerHTML = filtered
+      .map((p) => {
+        const hasPromo = p.promoPrice && p.promoPrice < p.price;
+        return `
+          <tr>
+            <td style="text-align:center;">
+              <input type="checkbox" class="product-select-cb" value="${Number(p.id)}"
+                style="accent-color:var(--green); width:16px; height:16px; cursor:pointer;"
+                onchange="updateBulkDeleteBar()" />
+            </td>
+            <td><img src="${escHtml(p.image)}" alt="${escHtml(p.name)}" class="prod-thumb" /></td>
+            <td>
+              <strong>${escHtml(p.name)}</strong><br/>
+              <span style="font-size:0.75rem; color:var(--green);">${escHtml(p.category)}</span>
+            </td>
+            <td>
+              ${hasPromo ? `<span style="text-decoration:line-through; color:var(--text-muted); font-size:0.76rem;">${formatBRL(p.price)}</span><br/>` : ''}
+              <strong>${formatBRL(hasPromo ? p.promoPrice : p.price)}</strong>
+            </td>
+            <td>${Number(p.stock)} un.</td>
+            <td>
+              <span class="badge ${p.available && p.stock > 0 ? 'badge-green' : 'badge-danger'}">
+                ${p.available && p.stock > 0 ? 'Ativo' : 'Esgotado'}
+              </span>
+            </td>
+            <td>
+              <div style="display:flex; gap:6px; flex-wrap:wrap;">
+                <button type="button" class="btn-secondary" style="padding:5px 10px; min-height:36px; font-size:0.78rem;" onclick="editProduct(${Number(p.id)})">Editar</button>
+                <button type="button" class="btn-secondary" style="padding:5px 10px; min-height:36px; font-size:0.78rem;" onclick="duplicateProduct(${Number(p.id)})">Duplicar</button>
+                <button type="button" class="btn-danger-sm" onclick="removeProduct(${Number(p.id)}, '${escHtml(p.name).replace(/'/g, "\\'")}')">Excluir</button>
+              </div>
+            </td>
+          </tr>
+        `;
+      })
+      .join('');
+  }
+
+  const selectAllCb = document.getElementById('selectAllProductsCheckbox');
+  if (selectAllCb) selectAllCb.checked = false;
+  updateBulkDeleteBar();
+}
+
+async function moveSelectedProductsCategory() {
+  const ids = getSelectedProductIds();
+  const category = document.getElementById('bulkMoveCategorySelect')?.value;
+  if (ids.length === 0 || !category) return;
+
+  const res = await apiFetch('/api/products/bulk-category', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ ids, category })
+  });
+  const data = await res.json();
+  if (res.ok) {
+    showAdminToast(data.message || 'Produtos movidos!');
+    await loadProductsAndStock();
+  } else {
+    showAdminToast(data.error || 'Erro ao mover produtos.');
+  }
+}
+
+document.addEventListener('DOMContentLoaded', () => {
+  document.getElementById('adminProdSearchInput')?.addEventListener('input', renderAdminProductsTable);
+  document.getElementById('adminProdCategoryFilter')?.addEventListener('change', renderAdminProductsTable);
+});

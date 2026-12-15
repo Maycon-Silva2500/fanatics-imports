@@ -482,15 +482,9 @@ async function downloadYupooImage(imageUrl, uploadDir, seenHashes = null) {
     seenHashes.add(hash);
   }
 
-  if (!fs.existsSync(uploadDir)) {
-    fs.mkdirSync(uploadDir, { recursive: true });
-  }
-
+  const { saveMediaBuffer } = require('./mediaService');
   const filename = `yupoo-${Date.now()}-${Math.round(Math.random() * 1e6)}${ext}`;
-  const fullPath = path.join(uploadDir, filename);
-  fs.writeFileSync(fullPath, buffer);
-
-  return `/uploads/${filename}`;
+  return saveMediaBuffer(filename, buffer, contentType);
 }
 
 async function resolveAlbumUrls(rawUrlsInput, maxAlbums = 15) {

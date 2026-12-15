@@ -1,14 +1,19 @@
 /**
- * FANATICS IMPORTS — VITRINE DINÂMICA, FILTROS, ORDENAÇÃO E PERSONALIZAÇÃO
+ * FANATICS IMPORTS — VITRINE DINÂMICA, FAVORITOS, CARROSSEL, COMPARTILHAMENTO E POLÍTICAS
  * Desenvolvido por Maycon Silva
  */
+
+const FAV_STORAGE_KEY = 'fanatics_imports_favorites_v1';
 
 let allProducts = [];
 let activeCategory = 'Todas';
 let searchTerm = '';
 let activeSort = 'recent';
+let showOnlyFavorites = false;
 let selectedModalProduct = null;
 let selectedModalSize = null;
+let modalPhotos = [];
+let modalPhotoIndex = 0;
 
 function esc(str) {
   return String(str ?? '')
@@ -17,6 +22,40 @@ function esc(str) {
     .replace(/>/g, '&gt;')
     .replace(/"/g, '&quot;')
     .replace(/'/g, '&#39;');
+}
+
+function getFavorites() {
+  try {
+    const arr = JSON.parse(localStorage.getItem(FAV_STORAGE_KEY)) || [];
+    return new Set(arr.map((n) => Number(n)));
+  } catch {
+    return new Set();
+  }
+}
+
+function saveFavorites(set) {
+  localStorage.setItem(FAV_STORAGE_KEY, JSON.stringify(Array.from(set)));
+  updateFavCountBadge();
+}
+
+function updateFavCountBadge() {
+  const badge = document.getElementById('favCountBadge');
+  if (badge) badge.textContent = getFavorites().size;
+}
+
+function toggleFavorite(productId, event) {
+  if (event) event.stopPropagation();
+  const favs = getFavorites();
+  const id = Number(productId);
+  if (favs.has(id)) {
+    favs.delete(id);
+    showToast('Removido dos favoritos.');
+  } else {
+    favs.add(id);
+    showToast('Salvo nos seus favoritos! ♥');
+  }
+  saveFavorites(favs);
+  renderProducts();
 }
 
 function getEffectivePrice(product) {
@@ -33,6 +72,10 @@ async function syncStoreInfo() {
     if (waBtn && info.whatsappNumber) {
       const msg = encodeURIComponent(`Olá! Vim pelo site da ${info.storeName} e preciso de ajuda.`);
       waBtn.href = `https://wa.me/${info.whatsappNumber}?text=${msg}`;
+    }
+    if (typeof storeShippingCfg !== 'undefined' && info.freeShippingThreshold !== undefined) {
+      storeShippingCfg.freeShippingThreshold = Number(info.freeShippingThreshold);
+      if (typeof updateCartUI === 'function') updateCartUI();
     }
   } catch {}
 }
@@ -66,6 +109,8 @@ function bindCategoryButtons() {
       categoryButtons.forEach((b) => b.classList.remove('active'));
       btn.classList.add('active');
       activeCategory = btn.dataset.category;
+      showOnlyFavorites = false;
+      document.getElementById('favoritesFilterBtn')?.classList.remove('active');
       renderProducts();
     });
   });
@@ -78,6 +123,13 @@ async function loadProducts() {
     if (!response.ok) throw new Error('Falha ao buscar produtos');
     allProducts = await response.json();
     renderProducts();
+
+    // Abre automaticamente o produto se o link tiver ?produto=ID
+    const params = new URLSearchParams(window.location.search);
+    const sharedProdId = parseInt(params.get('produto'), 10);
+    if (sharedProdId && allProducts.some((p) => p.id === sharedProdId)) {
+      openProductModal(sharedProdId);
+    }
   } catch (err) {
     console.error('Erro ao carregar catálogo:', err);
     if (countEl) countEl.textContent = 'Erro ao carregar produtos do servidor.';
@@ -90,7 +142,10 @@ function renderProducts() {
   const headingEl = document.getElementById('catalogHeading');
   if (!grid) return;
 
+  const favs = getFavorites();
+
   let filtered = allProducts.filter((p) => {
+    if (showOnlyFavorites && !favs.has(Number(p.id))) return false;
     const matchesCategory = activeCategory === 'Todas' || p.category === activeCategory;
     const term = searchTerm.toLowerCase();
     const matchesSearch =
@@ -113,10 +168,14 @@ function renderProducts() {
   }
 
   if (headingEl) {
-    headingEl.innerHTML =
-      activeCategory === 'Todas'
-        ? `CATÁLOGO <span>COMPLETO</span>`
-        : `CATEGORIA: <span>${esc(activeCategory.toUpperCase())}</span>`;
+    if (showOnlyFavorites) {
+      headingEl.innerHTML = `MEUS <span>FAVORITOS</span>`;
+    } else {
+      headingEl.innerHTML =
+        activeCategory === 'Todas'
+          ? `CATÁLOGO <span>COMPLETO</span>`
+          : `CATEGORIA: <span>${esc(activeCategory.toUpperCase())}</span>`;
+    }
   }
 
   if (countEl) {
@@ -126,8 +185,12 @@ function renderProducts() {
   if (filtered.length === 0) {
     grid.innerHTML = `
       <div style="grid-column: 1 / -1; text-align: center; padding: 50px 20px; background: var(--bg-card); border-radius: 12px; border: 1px solid var(--border-color);">
-        <h3 style="margin-bottom: 8px;">Nenhum produto encontrado</h3>
-        <p style="color: var(--text-secondary);">Tente buscar por outro termo ou selecione "Todas as Categorias".</p>
+        <h3 style="margin-bottom: 8px;">${showOnlyFavorites ? 'Você ainda não favoritou nenhuma peça' : 'Nenhum produto encontrado'}</h3>
+        <p style="color: var(--text-secondary);">${
+          showOnlyFavorites
+            ? 'Clique no coração ♥ em qualquer camisa para salvar na sua lista de desejos.'
+            : 'Tente buscar por outro termo ou selecione "Todas as Categorias".'
+        }</p>
       </div>
     `;
     return;
@@ -138,16 +201,20 @@ function renderProducts() {
       const hasPromo = product.promoPrice && Number(product.promoPrice) < Number(product.price);
       const finalPrice = hasPromo ? product.promoPrice : product.price;
       const isAvailable = product.available && product.stock > 0;
+      const isFav = favs.has(Number(product.id));
 
       return `
         <article class="product-card">
-          <div class="product-image-wrap">
+          <div class="product-image-wrap" onclick="openProductModal(${Number(product.id)})" style="cursor: pointer;">
             <img src="${esc(product.image)}" alt="${esc(product.name)}" loading="lazy" />
             <div class="product-badges">
               ${hasPromo ? `<span class="badge-promo">Oferta</span>` : ''}
               ${product.customizable ? `<span class="badge-custom">Personalizável</span>` : ''}
               ${!isAvailable ? `<span class="badge-soldout">Esgotado</span>` : ''}
             </div>
+            <button type="button" class="fav-btn ${isFav ? 'active' : ''}" title="${isFav ? 'Remover dos favoritos' : 'Salvar nos favoritos'}" onclick="toggleFavorite(${Number(product.id)}, event)">
+              ${isFav ? '♥' : '♡'}
+            </button>
           </div>
 
           <div class="product-info">
@@ -179,15 +246,88 @@ function renderProducts() {
     .join('');
 }
 
-function switchModalMainImage(imgUrl, thumbBtn) {
+function updateModalGalleryDisplay() {
   const mainImg = document.getElementById('modalMainImage');
-  if (mainImg) mainImg.src = imgUrl;
-  document.querySelectorAll('.modal-thumb-btn').forEach((b) => (b.style.borderColor = 'var(--border-color)'));
-  if (thumbBtn) thumbBtn.style.borderColor = 'var(--green-primary)';
+  const counterEl = document.getElementById('modalGalleryCounter');
+  if (mainImg && modalPhotos[modalPhotoIndex]) {
+    mainImg.src = modalPhotos[modalPhotoIndex];
+  }
+  if (counterEl) {
+    counterEl.textContent = `${modalPhotoIndex + 1} / ${modalPhotos.length}`;
+  }
+  document.querySelectorAll('.modal-thumb-btn').forEach((b, i) => {
+    b.style.borderColor = i === modalPhotoIndex ? 'var(--green-primary)' : 'var(--border-color)';
+  });
+}
+
+function setModalPhotoIndex(idx) {
+  if (modalPhotos.length === 0) return;
+  modalPhotoIndex = ((idx % modalPhotos.length) + modalPhotos.length) % modalPhotos.length;
+  updateModalGalleryDisplay();
+}
+
+function stepModalPhoto(delta) {
+  setModalPhotoIndex(modalPhotoIndex + delta);
+}
+
+function shareProductWhatsApp(productId) {
+  const p = allProducts.find((item) => item.id === productId);
+  if (!p) return;
+  const shareUrl = `${window.location.origin}/?produto=${p.id}`;
+  const price = formatCurrency(getEffectivePrice(p));
+  const text = encodeURIComponent(`Olha essa peça na Fanatics Imports: ${p.name} por ${price} 🔥\n${shareUrl}`);
+  window.open(`https://wa.me/?text=${text}`, '_blank', 'noopener,noreferrer');
+}
+
+function copyProductLink(productId) {
+  const shareUrl = `${window.location.origin}/?produto=${productId}`;
+  if (navigator.clipboard) {
+    navigator.clipboard.writeText(shareUrl).then(() => showToast('Link do produto copiado!'));
+  } else {
+    showToast('Copie o link na barra do navegador.');
+  }
 }
 
 function openSizeGuideModal() {
   document.getElementById('sizeGuideModal')?.classList.add('open');
+}
+
+function openPolicyModal(type) {
+  const modal = document.getElementById('policyModal');
+  const titleEl = document.getElementById('policyModalTitle');
+  const bodyEl = document.getElementById('policyModalBody');
+  if (!modal || !titleEl || !bodyEl) return;
+
+  const content = {
+    trocas: {
+      title: 'TROCAS E DEVOLUÇÕES',
+      html: `
+        <p>Você tem até <strong>7 dias corridos</strong> após o recebimento para solicitar troca ou devolução por arrependimento, conforme o Código de Defesa do Consumidor.</p>
+        <p><strong>Peças personalizadas (com Nome e Número):</strong> por serem feitas sob encomenda, possuem troca garantida em caso de defeito de fabricação ou erro na personalização.</p>
+        <p>Para solicitar, basta chamar no nosso WhatsApp informando o código do pedido (ex: <code>#FI-0001</code>).</p>
+      `
+    },
+    envio: {
+      title: 'PRAZOS E ENVIOS',
+      html: `
+        <p>Enviamos para <strong>todo o Brasil</strong> com código de rastreio atualizado diretamente na aba <em>Rastrear Pedido</em> do site.</p>
+        <p><strong>Frete Grátis:</strong> disponível automaticamente para pedidos acima do valor promocional vigente.</p>
+        <p><strong>Opções:</strong> PAC Econômico (5 a 9 dias úteis), SEDEX Expresso (2 a 4 dias úteis) ou Retirada / Combinar pelo WhatsApp.</p>
+      `
+    },
+    privacidade: {
+      title: 'PRIVACIDADE E LGPD',
+      html: `
+        <p>A <strong>Fanatics Imports</strong> respeita a Lei Geral de Proteção de Dados (LGPD — Lei nº 13.709/2018).</p>
+        <p>Seus dados (nome, telefone, CPF e endereço) são utilizados exclusivamente para emissão do pedido, cálculo de entrega e acompanhamento do envio, nunca sendo compartilhados com terceiros não autorizados.</p>
+      `
+    }
+  };
+
+  const chosen = content[type] || content.trocas;
+  titleEl.textContent = chosen.title;
+  bodyEl.innerHTML = chosen.html;
+  modal.classList.add('open');
 }
 
 function openProductModal(productId) {
@@ -199,19 +339,20 @@ function openProductModal(productId) {
 
   const hasPromo = product.promoPrice && Number(product.promoPrice) < Number(product.price);
   const finalPrice = hasPromo ? product.promoPrice : product.price;
-  const photos = Array.isArray(product.images) && product.images.length > 0 ? product.images : [product.image];
+  modalPhotos = Array.isArray(product.images) && product.images.length > 0 ? product.images : [product.image];
+  modalPhotoIndex = 0;
 
   const thumbsHtml =
-    photos.length > 1
-      ? `<div style="display: flex; gap: 8px; margin-top: 10px; overflow-x: auto;">
-          ${photos
+    modalPhotos.length > 1
+      ? `<div style="display: flex; gap: 8px; margin-top: 10px; overflow-x: auto; padding-bottom: 4px;">
+          ${modalPhotos
             .map(
               (url, idx) => `
               <button type="button" class="modal-thumb-btn"
                 style="width: 58px; height: 58px; border-radius: 6px; overflow: hidden; border: 2px solid ${
                   idx === 0 ? 'var(--green-primary)' : 'var(--border-color)'
                 }; background: #101010; flex-shrink: 0;"
-                onclick="switchModalMainImage('${esc(url)}', this)">
+                onclick="setModalPhotoIndex(${idx})">
                 <img src="${esc(url)}" alt="Foto ${idx + 1}" style="width: 100%; height: 100%; object-fit: cover;" />
               </button>
             `
@@ -224,7 +365,16 @@ function openProductModal(productId) {
   modalBody.innerHTML = `
     <div>
       <div class="modal-img-box">
-        <img id="modalMainImage" src="${esc(photos[0])}" alt="${esc(product.name)}" />
+        <img id="modalMainImage" src="${esc(modalPhotos[0])}" alt="${esc(product.name)}" />
+        ${
+          modalPhotos.length > 1
+            ? `
+            <button type="button" class="gallery-arrow prev" aria-label="Foto anterior" onclick="stepModalPhoto(-1)">‹</button>
+            <button type="button" class="gallery-arrow next" aria-label="Próxima foto" onclick="stepModalPhoto(1)">›</button>
+            <span class="gallery-counter" id="modalGalleryCounter">1 / ${modalPhotos.length}</span>
+          `
+            : ''
+        }
       </div>
       ${thumbsHtml}
     </div>
@@ -284,6 +434,15 @@ function openProductModal(productId) {
       <button type="button" class="btn-primary" style="width: 100%;" onclick="confirmAddToCart()">
         Adicionar ao Carrinho
       </button>
+
+      <div class="modal-share-row">
+        <button type="button" class="btn-share-wa" onclick="shareProductWhatsApp(${Number(product.id)})">
+          📤 Enviar no WhatsApp
+        </button>
+        <button type="button" class="btn-share-wa" onclick="copyProductLink(${Number(product.id)})">
+          🔗 Copiar Link
+        </button>
+      </div>
     </div>
   `;
 
@@ -306,7 +465,7 @@ function toggleCustomFields(checked) {
 function confirmAddToCart() {
   if (!selectedModalProduct) return;
   if (!selectedModalSize) {
-    showToast('Selecione um tamanho antes de continuar.');
+    showToast('Selecione um tamanho antes de continuar.', true);
     return;
   }
 
@@ -319,7 +478,7 @@ function confirmAddToCart() {
     customNumber = (document.getElementById('customNumberInput')?.value || '').trim();
 
     if (!customName && !customNumber) {
-      showToast('Informe o nome ou o número para a personalização.');
+      showToast('Informe o nome ou o número para a personalização.', true);
       return;
     }
   }
@@ -343,6 +502,7 @@ function confirmAddToCart() {
 }
 
 document.addEventListener('DOMContentLoaded', () => {
+  updateFavCountBadge();
   bindCategoryButtons();
   loadCategories();
   loadProducts();
@@ -360,6 +520,15 @@ document.addEventListener('DOMContentLoaded', () => {
   if (sortSelect) {
     sortSelect.addEventListener('change', (e) => {
       activeSort = e.target.value;
+      renderProducts();
+    });
+  }
+
+  const favFilterBtn = document.getElementById('favoritesFilterBtn');
+  if (favFilterBtn) {
+    favFilterBtn.addEventListener('click', () => {
+      showOnlyFavorites = !showOnlyFavorites;
+      favFilterBtn.classList.toggle('active', showOnlyFavorites);
       renderProducts();
     });
   }
@@ -385,4 +554,24 @@ document.addEventListener('DOMContentLoaded', () => {
       if (e.target === sizeModal) sizeModal.classList.remove('open');
     });
   }
+
+  const closePolicyBtn = document.getElementById('closePolicyModal');
+  const policyModal = document.getElementById('policyModal');
+  if (closePolicyBtn) closePolicyBtn.addEventListener('click', () => policyModal.classList.remove('open'));
+  if (policyModal) {
+    policyModal.addEventListener('click', (e) => {
+      if (e.target === policyModal) policyModal.classList.remove('open');
+    });
+  }
+
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') {
+      modalOverlay?.classList.remove('open');
+      sizeModal?.classList.remove('open');
+      policyModal?.classList.remove('open');
+    } else if (modalOverlay?.classList.contains('open')) {
+      if (e.key === 'ArrowRight') stepModalPhoto(1);
+      if (e.key === 'ArrowLeft') stepModalPhoto(-1);
+    }
+  });
 });

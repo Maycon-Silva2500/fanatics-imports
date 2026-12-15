@@ -198,6 +198,26 @@ function updateCartUI() {
   if (container && totalEl) {
     totalEl.textContent = formatCurrency(totalPrice);
 
+    const shipBox = document.getElementById('cartFreeShipBox');
+    const shipText = document.getElementById('cartFreeShipText');
+    const shipFill = document.getElementById('cartFreeShipFill');
+    if (shipBox && shipText && shipFill) {
+      const limit = Number(storeShippingCfg.freeShippingThreshold || 299.9);
+      if (cart.length === 0 || limit <= 0) {
+        shipBox.style.display = 'none';
+      } else {
+        shipBox.style.display = 'block';
+        const pct = Math.min(100, Math.round((totalPrice / limit) * 100));
+        shipFill.style.width = `${pct}%`;
+        if (totalPrice >= limit) {
+          shipText.innerHTML = `<strong style="color: var(--green-primary);">🎉 Parabéns! Você ganhou Frete Grátis!</strong>`;
+        } else {
+          const faltam = formatCurrency(limit - totalPrice);
+          shipText.innerHTML = `Faltam <strong style="color: var(--green-primary);">${faltam}</strong> para ganhar <strong>Frete Grátis</strong>!`;
+        }
+      }
+    }
+
     if (cart.length === 0) {
       container.innerHTML = `
         <div style="text-align: center; padding: 40px 10px; color: var(--text-secondary);">

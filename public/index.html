@@ -132,6 +132,9 @@
             <option value="price_desc">Maior preço</option>
             <option value="promo">Em oferta</option>
           </select>
+          <button type="button" class="btn-nav btn-fav-filter" id="favoritesFilterBtn" style="padding: 7px 12px; font-size: 0.82rem;">
+            ♥ Favoritos (<span id="favCountBadge">0</span>)
+          </button>
           <button type="button" class="btn-nav" id="openSizeGuideBtn" style="padding: 7px 12px; font-size: 0.82rem;">
             📏 Guia de Medidas
           </button>
@@ -166,6 +169,48 @@
           <h4>COMPRA 100% GARANTIDA</h4>
           <p>Acompanhamento em tempo real do seu pedido e suporte direto via WhatsApp.</p>
         </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Avaliações de Clientes -->
+  <section class="reviews-section">
+    <div class="container">
+      <div class="section-header" style="margin-bottom: 6px;">
+        <h2>O QUE NOSSOS <span>CLIENTES DIZEM</span></h2>
+        <span class="products-count">★★★★★ <strong style="color: var(--green-primary);">4.9 / 5.0</strong> • Clientes satisfeitos em todo o Brasil</span>
+      </div>
+      <div class="reviews-grid">
+        <article class="review-card">
+          <div class="review-stars">★★★★★</div>
+          <p class="review-text">
+            "Qualidade absurda! Pedi a camisa versão jogador personalizada com meu nome e número, chegou bem embalada e com o escudo impecável."
+          </p>
+          <div class="review-author">
+            <strong>Rafael M. — Rio de Janeiro/RJ</strong>
+            <span class="review-verified">✓ Compra verificada</span>
+          </div>
+        </article>
+        <article class="review-card">
+          <div class="review-stars">★★★★★</div>
+          <p class="review-text">
+            "Atendimento nota 10 no WhatsApp e o rastreio no site atualiza certinho. Já é a terceira camisa retrô que compro na Fanatics Imports!"
+          </p>
+          <div class="review-author">
+            <strong>Lucas S. — São Paulo/SP</strong>
+            <span class="review-verified">✓ Compra verificada</span>
+          </div>
+        </article>
+        <article class="review-card">
+          <div class="review-stars">★★★★★</div>
+          <p class="review-text">
+            "Comprei um kit infantil pro meu filho e uma feminina pra mim. Tecido super leve, medidas exatas conforme o guia do site."
+          </p>
+          <div class="review-author">
+            <strong>Camila F. — Belo Horizonte/MG</strong>
+            <span class="review-verified">✓ Compra verificada</span>
+          </div>
+        </article>
       </div>
     </div>
   </section>
@@ -253,6 +298,12 @@
     <div class="cart-items" id="cartItemsContainer"></div>
 
     <div class="cart-footer">
+      <div class="free-ship-bar-box" id="cartFreeShipBox" style="display: none;">
+        <div id="cartFreeShipText"></div>
+        <div class="free-ship-track">
+          <div class="free-ship-fill" id="cartFreeShipFill" style="width: 0%;"></div>
+        </div>
+      </div>
       <div class="cart-total-row">
         <span>Total do Pedido:</span>
         <span id="cartTotalValue">R$ 0,00</span>
@@ -262,6 +313,15 @@
       </button>
     </div>
   </aside>
+
+  <!-- Modal de Políticas da Loja -->
+  <div class="modal-overlay" id="policyModal">
+    <div class="modal-content" style="max-width: 620px; padding: 28px;">
+      <button type="button" class="modal-close" id="closePolicyModal">×</button>
+      <h2 id="policyModalTitle" style="font-size: 1.55rem; margin-bottom: 12px; color: var(--green-primary);"></h2>
+      <div id="policyModalBody" style="color: var(--text-secondary); font-size: 0.9rem; line-height: 1.65; display: flex; flex-direction: column; gap: 10px;"></div>
+    </div>
+  </div>
 
   <!-- Notificação Flutuante -->
   <div class="toast" id="toastNotification"></div>
@@ -289,11 +349,11 @@
         </div>
 
         <div>
-          <h4>SEGURANÇA & ATENDIMENTO</h4>
+          <h4>POLÍTICAS & ATENDIMENTO</h4>
           <ul>
-            <li>Pagamentos via PIX e Cartão</li>
-            <li>Proteção de Dados (LGPD)</li>
-            <li>Atendimento direto via WhatsApp</li>
+            <li><button type="button" class="policy-link" onclick="openPolicyModal('trocas')">Trocas e Devoluções</button></li>
+            <li><button type="button" class="policy-link" onclick="openPolicyModal('envio')">Prazos e Envios</button></li>
+            <li><button type="button" class="policy-link" onclick="openPolicyModal('privacidade')">Privacidade e LGPD</button></li>
           </ul>
         </div>
       </div>

@@ -414,10 +414,30 @@
             <div class="card-box">
               <div class="card-box-header" style="flex-wrap: wrap; gap: 10px;">
                 <h3>CATÁLOGO DE PRODUTOS</h3>
-                <button type="button" class="btn-danger-sm" id="bulkDeleteProductsBtn" style="display: none; padding: 8px 14px; font-size: 0.8rem;" onclick="deleteSelectedProducts()">
-                  🗑️ Apagar Selecionados (0)
-                </button>
+                <div style="display: flex; gap: 8px; flex-wrap: wrap; align-items: center;">
+                  <div id="bulkMoveCategoryWrap" style="display: none; gap: 6px; align-items: center;">
+                    <select id="bulkMoveCategorySelect" class="form-control" style="padding: 6px 8px; font-size: 0.78rem; min-height: 36px;"></select>
+                    <button type="button" class="btn-secondary" style="padding: 6px 12px; min-height: 36px; font-size: 0.78rem;" onclick="moveSelectedProductsCategory()">
+                      📁 Mover
+                    </button>
+                  </div>
+                  <button type="button" class="btn-danger-sm" id="bulkDeleteProductsBtn" style="display: none; padding: 8px 14px; font-size: 0.8rem;" onclick="deleteSelectedProducts()">
+                    🗑️ Apagar Selecionados (0)
+                  </button>
+                </div>
               </div>
+
+              <div class="filters-bar" style="margin-bottom: 12px;">
+                <div class="filter-field" style="flex: 1; min-width: 180px;">
+                  <input type="text" id="adminProdSearchInput" class="form-control" placeholder="Buscar produto no catálogo..." />
+                </div>
+                <div class="filter-field" style="min-width: 170px;">
+                  <select id="adminProdCategoryFilter" class="form-control">
+                    <option value="Todas">Todas as Categorias</option>
+                  </select>
+                </div>
+              </div>
+
               <div class="table-responsive">
                 <table>
                   <thead>

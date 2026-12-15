@@ -18,6 +18,7 @@ const rateLimit = require('express-rate-limit');
 
 const { initDatabase, isPostgres } = require('./config/db');
 const { ensureDailyAutoBackup } = require('./services/backupService');
+const { getMediaFromDatabase } = require('./services/mediaService');
 const authRoutes = require('./routes/authRoutes');
 const productRoutes = require('./routes/productRoutes');
 const orderRoutes = require('./routes/orderRoutes');
@@ -69,6 +70,21 @@ app.get('/admin/produtos.html', (req, res) => {
 });
 app.use(express.static(path.join(__dirname, '../public')));
 app.use('/admin', express.static(path.join(__dirname, '../admin')));
+
+// Fallback persistente de fotos (/uploads/:filename) direto do banco caso o disco reinicie
+app.get('/uploads/:filename', async (req, res) => {
+  try {
+    const media = await getMediaFromDatabase(req.params.filename);
+    if (!media) {
+      return res.status(404).end();
+    }
+    res.setHeader('Content-Type', media.mimeType);
+    res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
+    return res.send(media.buffer);
+  } catch {
+    return res.status(404).end();
+  }
+});
 
 // 3. Rotas da API REST
 app.use('/api/auth', authRoutes);
