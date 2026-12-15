@@ -7,6 +7,7 @@ const FAV_STORAGE_KEY = 'fanatics_imports_favorites_v1';
 
 let allProducts = [];
 let activeCategory = 'Todas';
+let activeModelFilter = 'Todos';
 let searchTerm = '';
 let activeSort = 'recent';
 let showOnlyFavorites = false;
@@ -63,6 +64,52 @@ function getEffectivePrice(product) {
   return hasPromo ? Number(product.promoPrice) : Number(product.price);
 }
 
+function matchesModelFilter(product, model) {
+  if (!model || model === 'Todos') return true;
+  const text = `${product.name || ''} ${product.description || ''} ${product.category || ''}`
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '');
+
+  if (model === 'Jogador') return /\b(jogador|player|authentic|match)\b/.test(text);
+  if (model === 'Torcedor') return /\b(torcedor|fan|stadium)\b/.test(text);
+  if (model === 'Feminino') return /\b(feminin|women|woman|ladies|baby look)\b/.test(text);
+  if (model === 'Retrô') return /\b(retro|classic|vintage)\b/.test(text);
+  if (model === 'Edição Especial') return /\b(edicao especial|especial|special|comemorativa|limited)\b/.test(text);
+  return true;
+}
+
+function clearAllFilters() {
+  activeCategory = 'Todas';
+  activeModelFilter = 'Todos';
+  searchTerm = '';
+  showOnlyFavorites = false;
+  const searchInput = document.getElementById('searchInput');
+  if (searchInput) searchInput.value = '';
+  document.getElementById('favoritesFilterBtn')?.classList.remove('active');
+  document.querySelectorAll('.category-pill').forEach((b) => {
+    b.classList.toggle('active', b.dataset.category === 'Todas');
+  });
+  document.querySelectorAll('.model-filter-pill').forEach((b) => {
+    b.classList.toggle('active', b.dataset.model === 'Todos');
+  });
+  renderProducts();
+}
+
+function copyBannerCoupon() {
+  const code = (document.getElementById('promoBannerCouponCode')?.textContent || '').trim();
+  if (!code) return;
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    navigator.clipboard.writeText(code).then(() => {
+      showToast(`Cupom ${code} copiado! Aplique no carrinho.`);
+    }).catch(() => {
+      showToast(`Use o cupom ${code} no carrinho!`);
+    });
+  } else {
+    showToast(`Use o cupom ${code} no carrinho!`);
+  }
+}
+
 async function syncStoreInfo() {
   try {
     const res = await fetch('/api/store-info');
@@ -76,6 +123,19 @@ async function syncStoreInfo() {
     if (typeof storeShippingCfg !== 'undefined' && info.freeShippingThreshold !== undefined) {
       storeShippingCfg.freeShippingThreshold = Number(info.freeShippingThreshold);
       if (typeof updateCartUI === 'function') updateCartUI();
+    }
+    const topBar = document.getElementById('topAnnouncementBar');
+    if (topBar && info.topAnnouncement) {
+      topBar.textContent = info.topAnnouncement;
+    }
+    const promoStrip = document.getElementById('promoBannerStrip');
+    const promoText = document.getElementById('promoBannerText');
+    const promoCode = document.getElementById('promoBannerCouponCode');
+    if (promoStrip) {
+      const hasBanner = Boolean((info.featuredBannerText || '').trim() || (info.featuredCouponCode || '').trim());
+      promoStrip.style.display = hasBanner ? 'block' : 'none';
+      if (promoText && info.featuredBannerText) promoText.textContent = info.featuredBannerText;
+      if (promoCode && info.featuredCouponCode) promoCode.textContent = info.featuredCouponCode.toUpperCase();
     }
   } catch {}
 }
@@ -116,6 +176,18 @@ function bindCategoryButtons() {
   });
 }
 
+function bindModelFilterButtons() {
+  const modelButtons = document.querySelectorAll('.model-filter-pill');
+  modelButtons.forEach((btn) => {
+    btn.addEventListener('click', () => {
+      modelButtons.forEach((b) => b.classList.remove('active'));
+      btn.classList.add('active');
+      activeModelFilter = btn.dataset.model || 'Todos';
+      renderProducts();
+    });
+  });
+}
+
 async function loadProducts() {
   const countEl = document.getElementById('productsCount');
   try {
@@ -147,12 +219,14 @@ function renderProducts() {
   let filtered = allProducts.filter((p) => {
     if (showOnlyFavorites && !favs.has(Number(p.id))) return false;
     const matchesCategory = activeCategory === 'Todas' || p.category === activeCategory;
+    if (!matchesCategory) return false;
+    if (!matchesModelFilter(p, activeModelFilter)) return false;
     const term = searchTerm.toLowerCase();
     const matchesSearch =
       p.name.toLowerCase().includes(term) ||
       p.category.toLowerCase().includes(term) ||
       (p.description && p.description.toLowerCase().includes(term));
-    return matchesCategory && matchesSearch;
+    return matchesSearch;
   });
 
   if (activeSort === 'price_asc') {
@@ -171,10 +245,11 @@ function renderProducts() {
     if (showOnlyFavorites) {
       headingEl.innerHTML = `MEUS <span>FAVORITOS</span>`;
     } else {
+      const modelSuffix = activeModelFilter !== 'Todos' ? ` • ${esc(activeModelFilter.toUpperCase())}` : '';
       headingEl.innerHTML =
         activeCategory === 'Todas'
-          ? `CATÁLOGO <span>COMPLETO</span>`
-          : `CATEGORIA: <span>${esc(activeCategory.toUpperCase())}</span>`;
+          ? `CATÁLOGO <span>COMPLETO${modelSuffix}</span>`
+          : `CATEGORIA: <span>${esc(activeCategory.toUpperCase())}${modelSuffix}</span>`;
     }
   }
 
@@ -186,11 +261,12 @@ function renderProducts() {
     grid.innerHTML = `
       <div style="grid-column: 1 / -1; text-align: center; padding: 50px 20px; background: var(--bg-card); border-radius: 12px; border: 1px solid var(--border-color);">
         <h3 style="margin-bottom: 8px;">${showOnlyFavorites ? 'Você ainda não favoritou nenhuma peça' : 'Nenhum produto encontrado'}</h3>
-        <p style="color: var(--text-secondary);">${
+        <p style="color: var(--text-secondary); margin-bottom: 16px;">${
           showOnlyFavorites
             ? 'Clique no coração ♥ em qualquer camisa para salvar na sua lista de desejos.'
-            : 'Tente buscar por outro termo ou selecione "Todas as Categorias".'
+            : 'Tente buscar por outro termo ou limpe os filtros ativos.'
         }</p>
+        <button type="button" class="btn-outline" onclick="clearAllFilters()">Limpar filtros e ver tudo</button>
       </div>
     `;
     return;
@@ -199,16 +275,28 @@ function renderProducts() {
   grid.innerHTML = filtered
     .map((product) => {
       const hasPromo = product.promoPrice && Number(product.promoPrice) < Number(product.price);
-      const finalPrice = hasPromo ? product.promoPrice : product.price;
+      const finalPrice = hasPromo ? Number(product.promoPrice) : Number(product.price);
+      const discountPct = hasPromo
+        ? Math.max(1, Math.round(((Number(product.price) - Number(product.promoPrice)) / Number(product.price)) * 100))
+        : 0;
       const isAvailable = product.available && product.stock > 0;
       const isFav = favs.has(Number(product.id));
+      const secondaryImg =
+        Array.isArray(product.images) && product.images.length > 1 && product.images[1] !== product.image
+          ? product.images[1]
+          : null;
 
       return `
         <article class="product-card">
           <div class="product-image-wrap" onclick="openProductModal(${Number(product.id)})" style="cursor: pointer;">
             <img src="${esc(product.image)}" alt="${esc(product.name)}" loading="lazy" />
+            ${
+              secondaryImg
+                ? `<img class="product-img-secondary" src="${esc(secondaryImg)}" alt="${esc(product.name)} — verso" loading="lazy" />`
+                : ''
+            }
             <div class="product-badges">
-              ${hasPromo ? `<span class="badge-promo">Oferta</span>` : ''}
+              ${hasPromo ? `<span class="badge-promo">-${discountPct}% OFF</span>` : ''}
               ${product.customizable ? `<span class="badge-custom">Personalizável</span>` : ''}
               ${!isAvailable ? `<span class="badge-soldout">Esgotado</span>` : ''}
             </div>
@@ -228,7 +316,8 @@ function renderProducts() {
             <div class="product-price-box">
               ${hasPromo ? `<span class="price-old">${formatCurrency(product.price)}</span>` : ''}
               <span class="price-current">${formatCurrency(finalPrice)}</span>
-              <span class="price-pix-note">à vista no PIX ou no Cartão</span>
+              <span class="price-pix-note">à vista no PIX</span>
+              <span class="price-installment">ou até 3x de ${formatCurrency(finalPrice / 3)} sem juros</span>
             </div>
 
             <button
@@ -504,9 +593,15 @@ function confirmAddToCart() {
 document.addEventListener('DOMContentLoaded', () => {
   updateFavCountBadge();
   bindCategoryButtons();
+  bindModelFilterButtons();
   loadCategories();
   loadProducts();
   syncStoreInfo();
+
+  const copyCouponBtn = document.getElementById('copyBannerCouponBtn');
+  if (copyCouponBtn) {
+    copyCouponBtn.addEventListener('click', copyBannerCoupon);
+  }
 
   const searchInput = document.getElementById('searchInput');
   if (searchInput) {

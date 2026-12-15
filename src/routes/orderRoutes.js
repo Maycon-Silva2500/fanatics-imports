@@ -59,7 +59,9 @@ function maskCustomerName(fullName) {
 }
 
 async function getShippingConfig() {
-  const rows = await dbAll(`SELECT key, value FROM settings WHERE key IN ('free_shipping_threshold', 'shipping_pac_cost', 'shipping_sedex_cost', 'store_name', 'store_instagram', 'whatsapp_destination_number')`);
+  const rows = await dbAll(
+    `SELECT key, value FROM settings WHERE key IN ('free_shipping_threshold', 'shipping_pac_cost', 'shipping_sedex_cost', 'store_name', 'store_instagram', 'whatsapp_destination_number', 'top_announcement', 'featured_coupon_code', 'featured_banner_text')`
+  );
   const map = {};
   rows.forEach((r) => {
     map[r.key] = r.value;
@@ -70,7 +72,12 @@ async function getShippingConfig() {
     whatsappNumber: String(map.whatsapp_destination_number || process.env.WHATSAPP_DESTINATION_NUMBER || '').replace(/\D/g, ''),
     freeShippingThreshold: Number(map.free_shipping_threshold || 299.9),
     pacCost: Number(map.shipping_pac_cost || 19.9),
-    sedexCost: Number(map.shipping_sedex_cost || 34.9)
+    sedexCost: Number(map.shipping_sedex_cost || 34.9),
+    topAnnouncement:
+      map.top_announcement ||
+      'ENVIO PARA TODO O BRASIL • PERSONALIZAÇÃO COM NOME E NÚMERO • INSTAGRAM: @FANATICS.IMPORTS_OFC',
+    featuredCouponCode: map.featured_coupon_code || 'FANATICS10',
+    featuredBannerText: map.featured_banner_text || 'GANHE 10% OFF NA SUA PRIMEIRA COMPRA COM O CUPOM'
   };
 }
 

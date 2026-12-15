@@ -16,7 +16,7 @@
 </head>
 <body>
   <!-- Barra Superior -->
-  <div class="top-announcement">
+  <div class="top-announcement" id="topAnnouncementBar">
     ENVIO PARA TODO O BRASIL • PERSONALIZAÇÃO COM NOME E NÚMERO • INSTAGRAM: @FANATICS.IMPORTS_OFC
   </div>
 
@@ -102,7 +102,21 @@
     </div>
   </section>
 
-  <!-- Filtro das 8 Categorias -->
+  <!-- Faixa de Cupom Promocional -->
+  <section class="promo-banner-strip" id="promoBannerStrip">
+    <div class="container promo-banner-inner">
+      <div class="promo-banner-copy">
+        <span class="promo-banner-badge">🔥 OFERTA ATIVA</span>
+        <span id="promoBannerText">GANHE 10% OFF NA SUA PRIMEIRA COMPRA COM O CUPOM</span>
+      </div>
+      <div class="promo-banner-actions">
+        <span class="promo-coupon-pill" id="promoBannerCouponCode">FANATICS10</span>
+        <button type="button" class="btn-copy-coupon" id="copyBannerCouponBtn">📋 Copiar Cupom</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- Filtro das Categorias e Modelos -->
   <section class="categories-section" id="catalogo">
     <div class="container">
       <div class="categories-bar" id="categoriesBar">
@@ -115,6 +129,16 @@
         <button class="category-pill" data-category="Kits camisa e bermuda">Kits camisa e bermuda</button>
         <button class="category-pill" data-category="Camisas infantis">Camisas infantis</button>
         <button class="category-pill" data-category="Manga longa">Manga longa</button>
+      </div>
+
+      <div class="model-filters-bar" id="modelFiltersBar" aria-label="Filtrar por modelo">
+        <span class="model-filters-label">Modelo:</span>
+        <button type="button" class="model-filter-pill active" data-model="Todos">Todos</button>
+        <button type="button" class="model-filter-pill" data-model="Jogador">⚡ Jogador</button>
+        <button type="button" class="model-filter-pill" data-model="Torcedor">👕 Torcedor</button>
+        <button type="button" class="model-filter-pill" data-model="Feminino">👚 Feminino</button>
+        <button type="button" class="model-filter-pill" data-model="Retrô">🏆 Retrô</button>
+        <button type="button" class="model-filter-pill" data-model="Edição Especial">✨ Edição Especial</button>
       </div>
     </div>
   </section>

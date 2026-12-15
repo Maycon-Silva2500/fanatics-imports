@@ -586,6 +586,11 @@ router.get('/admin/settings', async (req, res) => {
       free_shipping_threshold: Number(map.free_shipping_threshold || 299.9),
       shipping_pac_cost: Number(map.shipping_pac_cost || 19.9),
       shipping_sedex_cost: Number(map.shipping_sedex_cost || 34.9),
+      top_announcement:
+        map.top_announcement ||
+        'ENVIO PARA TODO O BRASIL • PERSONALIZAÇÃO COM NOME E NÚMERO • INSTAGRAM: @FANATICS.IMPORTS_OFC',
+      featured_coupon_code: map.featured_coupon_code || 'FANATICS10',
+      featured_banner_text: map.featured_banner_text || 'GANHE 10% OFF NA SUA PRIMEIRA COMPRA COM O CUPOM',
       mercadopago_configured: Boolean(process.env.MP_ACCESS_TOKEN),
       webhook_base_url: process.env.WEBHOOK_BASE_URL || 'http://localhost:3000'
     });
@@ -605,7 +610,10 @@ router.put('/admin/settings', async (req, res) => {
       whatsapp_destination_number,
       free_shipping_threshold,
       shipping_pac_cost,
-      shipping_sedex_cost
+      shipping_sedex_cost,
+      top_announcement,
+      featured_coupon_code,
+      featured_banner_text
     } = req.body;
 
     const updates = [
@@ -615,6 +623,16 @@ router.put('/admin/settings', async (req, res) => {
       ['whatsapp_phone_number_id', String(whatsapp_phone_number_id || '').trim()],
       ['whatsapp_destination_number', String(whatsapp_destination_number || '').replace(/\D/g, '')]
     ];
+
+    if (top_announcement !== undefined) {
+      updates.push(['top_announcement', String(top_announcement).trim()]);
+    }
+    if (featured_coupon_code !== undefined) {
+      updates.push(['featured_coupon_code', String(featured_coupon_code).trim().toUpperCase()]);
+    }
+    if (featured_banner_text !== undefined) {
+      updates.push(['featured_banner_text', String(featured_banner_text).trim()]);
+    }
 
     if (free_shipping_threshold !== undefined && !isNaN(Number(free_shipping_threshold))) {
       updates.push(['free_shipping_threshold', String(Math.max(0, Number(free_shipping_threshold)))]);

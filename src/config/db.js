@@ -638,7 +638,10 @@ async function initDatabase() {
     ['whatsapp_destination_number', process.env.WHATSAPP_DESTINATION_NUMBER || '5521999999999'],
     ['free_shipping_threshold', '299.90'],
     ['shipping_pac_cost', '19.90'],
-    ['shipping_sedex_cost', '34.90']
+    ['shipping_sedex_cost', '34.90'],
+    ['top_announcement', 'ENVIO PARA TODO O BRASIL • PERSONALIZAÇÃO COM NOME E NÚMERO • INSTAGRAM: @FANATICS.IMPORTS_OFC'],
+    ['featured_coupon_code', 'FANATICS10'],
+    ['featured_banner_text', 'GANHE 10% OFF NA SUA PRIMEIRA COMPRA COM O CUPOM']
   ];
 
   for (const [k, v] of defaultSettings) {

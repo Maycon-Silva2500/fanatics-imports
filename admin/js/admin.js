@@ -782,6 +782,12 @@ async function loadSettingsAndBackups() {
     const cfg = await cfgRes.json();
     document.getElementById('cfgStoreName').value = cfg.store_name;
     document.getElementById('cfgStoreInstagram').value = cfg.store_instagram;
+    const topEl = document.getElementById('cfgTopAnnouncement');
+    if (topEl) topEl.value = cfg.top_announcement || '';
+    const bannerTextEl = document.getElementById('cfgFeaturedBannerText');
+    if (bannerTextEl) bannerTextEl.value = cfg.featured_banner_text || '';
+    const bannerCouponEl = document.getElementById('cfgFeaturedCouponCode');
+    if (bannerCouponEl) bannerCouponEl.value = cfg.featured_coupon_code || '';
     document.getElementById('cfgFreeShipping').value = cfg.free_shipping_threshold ?? 299.9;
     document.getElementById('cfgPacCost').value = cfg.shipping_pac_cost ?? 19.9;
     document.getElementById('cfgSedexCost').value = cfg.shipping_sedex_cost ?? 34.9;
@@ -1079,6 +1085,9 @@ document.addEventListener('DOMContentLoaded', async () => {
     const payload = {
       store_name: document.getElementById('cfgStoreName').value,
       store_instagram: document.getElementById('cfgStoreInstagram').value,
+      top_announcement: document.getElementById('cfgTopAnnouncement')?.value || '',
+      featured_banner_text: document.getElementById('cfgFeaturedBannerText')?.value || '',
+      featured_coupon_code: (document.getElementById('cfgFeaturedCouponCode')?.value || '').trim().toUpperCase(),
       free_shipping_threshold: document.getElementById('cfgFreeShipping').value,
       shipping_pac_cost: document.getElementById('cfgPacCost').value,
       shipping_sedex_cost: document.getElementById('cfgSedexCost').value,
@@ -1521,6 +1530,7 @@ function updateBulkDeleteBar() {
   const selectedIds = getSelectedProductIds();
   const btn = document.getElementById('bulkDeleteProductsBtn');
   const moveWrap = document.getElementById('bulkMoveCategoryWrap');
+  const priceBtn = document.getElementById('bulkPriceProductsBtn');
   const allCbs = document.querySelectorAll('.product-select-cb');
   const selectAllCb = document.getElementById('selectAllProductsCheckbox');
 
@@ -1535,6 +1545,10 @@ function updateBulkDeleteBar() {
 
   if (moveWrap) {
     moveWrap.style.display = selectedIds.length > 0 ? 'inline-flex' : 'none';
+  }
+
+  if (priceBtn) {
+    priceBtn.style.display = selectedIds.length > 0 ? 'inline-flex' : 'none';
   }
 
   if (selectAllCb && allCbs.length > 0) {
@@ -1663,6 +1677,44 @@ async function moveSelectedProductsCategory() {
     await loadProductsAndStock();
   } else {
     showAdminToast(data.error || 'Erro ao mover produtos.');
+  }
+}
+
+async function updateSelectedProductsPrice() {
+  const ids = getSelectedProductIds();
+  if (ids.length === 0) return;
+
+  const rawPrice = prompt(`Novo PREÇO normal (R$) para os ${ids.length} produtos selecionados (ex: 189.90):`);
+  if (rawPrice === null) return;
+  const parsedPrice = parseFloat(rawPrice.replace(',', '.'));
+  if (isNaN(parsedPrice) || parsedPrice <= 0) {
+    showAdminToast('Informe um preço válido maior que zero.');
+    return;
+  }
+
+  const rawPromo = prompt('Novo PREÇO PROMOCIONAL (R$) (opcional — deixe em branco para remover promoção):', '');
+  if (rawPromo === null) return;
+  const trimmedPromo = rawPromo.trim();
+  let parsedPromo = null;
+  if (trimmedPromo !== '') {
+    parsedPromo = parseFloat(trimmedPromo.replace(',', '.'));
+    if (isNaN(parsedPromo) || parsedPromo < 0) {
+      showAdminToast('Preço promocional inválido.');
+      return;
+    }
+  }
+
+  const res = await apiFetch('/api/products/bulk-price', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ ids, price: parsedPrice, promoPrice: parsedPromo })
+  });
+  const data = await res.json();
+  if (res.ok) {
+    showAdminToast(data.message || 'Preços atualizados com sucesso!');
+    await loadProductsAndStock();
+  } else {
+    showAdminToast(data.error || 'Erro ao atualizar preços.');
   }
 }
 

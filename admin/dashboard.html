@@ -421,6 +421,9 @@
                       📁 Mover
                     </button>
                   </div>
+                  <button type="button" class="btn-secondary" id="bulkPriceProductsBtn" style="display: none; padding: 6px 12px; min-height: 36px; font-size: 0.78rem;" onclick="updateSelectedProductsPrice()">
+                    💰 Alterar Preço
+                  </button>
                   <button type="button" class="btn-danger-sm" id="bulkDeleteProductsBtn" style="display: none; padding: 8px 14px; font-size: 0.8rem;" onclick="deleteSelectedProducts()">
                     🗑️ Apagar Selecionados (0)
                   </button>
@@ -670,6 +673,21 @@
                 <div class="form-group">
                   <label>Instagram Oficial</label>
                   <input type="text" id="cfgStoreInstagram" class="form-control" style="width: 100%;" />
+                </div>
+
+                <hr style="border: 0; border-top: 1px solid var(--border-color); margin: 16px 0;" />
+
+                <div class="form-group">
+                  <label>Barra de Anúncio do Topo da Loja</label>
+                  <input type="text" id="cfgTopAnnouncement" class="form-control" style="width: 100%;" placeholder="Ex: ENVIO PARA TODO O BRASIL • PERSONALIZAÇÃO..." />
+                </div>
+                <div class="form-group">
+                  <label>Texto do Banner Promocional (abaixo da capa)</label>
+                  <input type="text" id="cfgFeaturedBannerText" class="form-control" style="width: 100%;" placeholder="Ex: GANHE 10% OFF NA SUA PRIMEIRA COMPRA COM O CUPOM" />
+                </div>
+                <div class="form-group">
+                  <label>Cupom em Destaque no Banner</label>
+                  <input type="text" id="cfgFeaturedCouponCode" class="form-control" style="width: 100%; text-transform: uppercase;" placeholder="Ex: FANATICS10" />
                 </div>
 
                 <hr style="border: 0; border-top: 1px solid var(--border-color); margin: 16px 0;" />

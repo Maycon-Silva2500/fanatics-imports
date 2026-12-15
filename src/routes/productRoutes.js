@@ -639,4 +639,40 @@ router.post('/products/bulk-category', verifyAdminToken, async (req, res) => {
   }
 });
 
+// POST /api/products/bulk-price — Atualiza preço e preço promocional em massa (Protegido)
+router.post('/products/bulk-price', verifyAdminToken, async (req, res) => {
+  try {
+    const rawIds = Array.isArray(req.body.ids) ? req.body.ids : [];
+    const ids = [...new Set(rawIds.map((v) => parseInt(v, 10)).filter((n) => !isNaN(n) && n > 0))];
+    const numericPrice = parseFloat(String(req.body.price || '').replace(',', '.'));
+    const rawPromo =
+      req.body.promoPrice !== undefined && req.body.promoPrice !== null && String(req.body.promoPrice).trim() !== ''
+        ? parseFloat(String(req.body.promoPrice).replace(',', '.'))
+        : null;
+
+    if (ids.length === 0) {
+      return res.status(400).json({ error: 'Selecione pelo menos um produto.' });
+    }
+    if (isNaN(numericPrice) || numericPrice <= 0) {
+      return res.status(400).json({ error: 'Informe um preço válido maior que zero.' });
+    }
+
+    const numericPromo = rawPromo && !isNaN(rawPromo) && rawPromo > 0 && rawPromo < numericPrice ? rawPromo : null;
+    const placeholders = ids.map(() => '?').join(',');
+
+    await dbRun(
+      `UPDATE products SET price = ?, promo_price = ?, updated_at = CURRENT_TIMESTAMP WHERE id IN (${placeholders})`,
+      [numericPrice, numericPromo, ...ids]
+    );
+
+    res.json({
+      message: `Preço atualizado em ${ids.length} ${ids.length === 1 ? 'produto' : 'produtos'}!`,
+      updatedCount: ids.length
+    });
+  } catch (err) {
+    console.error('[ERRO POST /api/products/bulk-price]:', err);
+    res.status(500).json({ error: 'Erro ao atualizar preços em massa.' });
+  }
+});
+
 module.exports = router;
