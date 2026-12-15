@@ -508,12 +508,26 @@ router.post('/products/import-yupoo', verifyAdminToken, async (req, res) => {
       try {
         const album = await scrapeYupooAlbum(albumUrl, uploadDir, photosLimit, modelPref);
 
-        // Se Categoria = Automática, ou se detectou Shorts/Bermudas, envia direto para a aba correta
+        // Se Categoria = Automática, usa a categoria detectada; e mesmo se outra aba foi selecionada,
+        // redireciona automaticamente Casacos/Agasalhos, Corta-Vento e Shorts para suas abas dedicadas.
+        const autoRedirectCategories = new Set(['Casacos e Agasalhos', 'Corta-Vento', 'Shorts e Bermudas']);
         let finalCategory = targetCategory;
         if (targetCategory === 'auto' || targetCategory === '') {
           finalCategory = album.suggestedCategory || 'Camisas de futebol';
-        } else if (album.suggestedCategory === 'Shorts e Bermudas') {
-          finalCategory = 'Shorts e Bermudas';
+        } else if (autoRedirectCategories.has(album.suggestedCategory)) {
+          finalCategory = album.suggestedCategory;
+        }
+
+        // Garante que a aba/categoria exista ativa no banco de dados
+        const slug = finalCategory
+          .toLowerCase()
+          .normalize('NFD')
+          .replace(/[\u0300-\u036f]/g, '')
+          .replace(/[^a-z0-9]+/g, '-')
+          .replace(/^-|-$/g, '');
+        const existingCat = await dbGet(`SELECT id FROM categories WHERE name = ? OR slug = ?`, [finalCategory, slug]);
+        if (!existingCat && slug) {
+          await dbRun(`INSERT INTO categories (name, slug, active) VALUES (?, ?, 1)`, [finalCategory, slug]);
         }
 
         const result = await dbRun(
@@ -536,6 +550,7 @@ router.post('/products/import-yupoo', verifyAdminToken, async (req, res) => {
         imported.push({
           id: result.id,
           name: album.title,
+          category: finalCategory,
           meta: album.meta,
           photosCount: album.images.length
         });

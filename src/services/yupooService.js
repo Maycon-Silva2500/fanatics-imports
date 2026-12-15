@@ -58,42 +58,132 @@ function cleanAlbumTitle(rawTitle) {
 }
 
 /**
- * Analisa o título bruto do Yupoo e extrai:
- * - Time / Seleção
+ * Simplifica e traduz nomes de times/seleções comuns para PT-BR limpo.
+ */
+const TEAM_REPLACEMENTS = [
+  [/\bparis\s+saint[\s-]*germain\b/gi, 'PSG'],
+  [/\binter\s+milan\b/gi, 'Inter de Milão'],
+  [/\bac\s+milan\b/gi, 'Milan'],
+  [/\bbayern\s+munich\b/gi, 'Bayern de Munique'],
+  [/\bborussia\s+dortmund\b/gi, 'Borussia Dortmund'],
+  [/\batletico\s+(de\s+)?madrid\b/gi, 'Atlético de Madrid'],
+  [/\bvasco\s+da\s+gama\b/gi, 'Vasco'],
+  [/\bflamengo\b/gi, 'Flamengo'],
+  [/\bcorinthians\b/gi, 'Corinthians'],
+  [/\bpalmeiras\b/gi, 'Palmeiras'],
+  [/\bsao\s+paulo\b/gi, 'São Paulo'],
+  [/\bgremio\b/gi, 'Grêmio'],
+  [/\batletico\s+mineiro\b/gi, 'Atlético-MG'],
+  [/\bbrazil\b/gi, 'Brasil'],
+  [/\bgermany\b/gi, 'Alemanha'],
+  [/\bspain\b/gi, 'Espanha'],
+  [/\bfrance\b/gi, 'França'],
+  [/\bitaly\b/gi, 'Itália'],
+  [/\bengland\b/gi, 'Inglaterra'],
+  [/\b(netherlands|holland)\b/gi, 'Holanda'],
+  [/\bbelgium\b/gi, 'Bélgica'],
+  [/\bswitzerland\b/gi, 'Suíça'],
+  [/\bjapan\b/gi, 'Japão'],
+  [/\bsouth\s+korea\b/gi, 'Coreia do Sul'],
+  [/\b(united\s+states|usa)\b/gi, 'EUA'],
+  [/\bmexico\b/gi, 'México'],
+  [/\bcolombia\b/gi, 'Colômbia'],
+  [/\buruguay\b/gi, 'Uruguai'],
+  [/\bscotland\b/gi, 'Escócia'],
+  [/\bcroatia\b/gi, 'Croácia'],
+  [/\bdenmark\b/gi, 'Dinamarca'],
+  [/\bsweden\b/gi, 'Suécia'],
+  [/\bnorway\b/gi, 'Noruega'],
+  [/\bpoland\b/gi, 'Polônia'],
+  [/\bmorocco\b/gi, 'Marrocos'],
+  [/\begypt\b/gi, 'Egito']
+];
+
+function simplifyTeamName(rawTeam) {
+  let team = String(rawTeam || '').trim();
+  for (const [rx, replacement] of TEAM_REPLACEMENTS) {
+    team = team.replace(rx, replacement);
+  }
+  // Remove siglas de clube soltas no começo ou fim (FC, CF, SC, CR, SE, EC, FR, S.C., etc.)
+  team = team
+    .replace(/^(fc|cf|sc|cr|se|ec|fr|ac|as|ss|cd|ud|sd|rc|ca|club)\s+/gi, '')
+    .replace(/\s+(fc|cf|sc|cr|se|ec|fr|club|team)$/gi, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+
+  // Capitalização limpa preservando acentos e siglas (PSG, EUA, NBA, MG)
+  return team
+    .split(' ')
+    .filter(Boolean)
+    .map((w) => {
+      if (['da', 'de', 'do', 'dos', 'das', 'e', 'del', 'la'].includes(w.toLowerCase())) return w.toLowerCase();
+      if (/^[A-Z]{2,4}(?:-[A-Z]{2})?$/.test(w)) return w;
+      if (w.includes('-')) {
+        return w
+          .split('-')
+          .map((p) => (/^[A-Z]{2,3}$/.test(p) ? p : p.charAt(0).toUpperCase() + p.slice(1).toLowerCase()))
+          .join('-');
+      }
+      return w.charAt(0).toUpperCase() + w.slice(1).toLowerCase();
+    })
+    .join(' ');
+}
+
+/**
+ * Analisa o título bruto do Yupoo e extrai de forma inteligente:
+ * - Time / Seleção (limpo e em PT-BR)
  * - Ano / Temporada (ex: 26/27, 2026, 1998)
  * - Uniforme (Camisa 1, Camisa 2, Camisa 3, Edição Especial, Goleiro, Treino)
  * - Tipo / Modelo (Jogador, Torcedor, Feminino, Basquete/NBA, Retrô, Manga Longa, Corta-Vento, Casaco, Moletom, Agasalho, Polo, Infantil, Shorts)
+ * - Categoria correta na loja (enviando Casacos, Corta-Vento, Shorts, Feminino, etc. para a aba certa)
  */
 function parseJerseyMetadata(rawTitle, defaultModel = 'auto') {
   const original = cleanAlbumTitle(rawTitle);
   const forced = String(defaultModel || 'auto').trim();
 
-  // 1. Detecta tipo de peça e atributos especiais (ou usa o modelo forçado pelo admin)
+  // 1. Detecta tipo de peça (com vocabulário ampliado para casacos, jaquetas, corta-ventos, moletons e agasalhos)
   const isWindbreaker =
-    forced === 'Corta-Vento' || /\b(windbreaker|windrunner|corta[\s-]*vento|anorak)\b/i.test(original);
+    forced === 'Corta-Vento' ||
+    /\b(windbreaker|windrunner|windproof|rain\s*jacket|shell\s*jacket|corta[\s-]*vento|anorak|imperme[áa]vel)\b/i.test(original);
+
   const isTracksuit =
-    forced === 'Agasalho' || /\b(tracksuit|training\s*suit|agasalho|conjunto\s*treino)\b/i.test(original);
+    forced === 'Agasalho' ||
+    /\b(tracksuit|track\s*suit|training\s*suit|suit\s*set|agasalho|conjunto\s*treino|conjunto\s*frio|jacket\s*\+\s*pants|top\s*\+\s*pants)\b/i.test(
+      original
+    );
+
   const isHoodie =
-    forced === 'Moletom' || /\b(hoodie|sweatshirt|pullover|fleece|moletom)\b/i.test(original);
+    !isTracksuit &&
+    (forced === 'Moletom' ||
+      /\b(hoodie|hooded\s*sweatshirt|sweatshirt|pullover|fleece|sweater|moletom|blus[ãa]o)\b/i.test(original));
+
   const isJacket =
     !isWindbreaker &&
     !isTracksuit &&
-    (forced === 'Casaco' || /\b(jacket|coat|casaco|jaqueta|anthem\s*jacket|zip[\s-]*up|blusa\s*de\s*frio)\b/i.test(original));
-  const isPolo = forced === 'Polo' || /\b(polo)\b/i.test(original);
+    !isHoodie &&
+    (forced === 'Casaco' ||
+      /\b(jacket|coat|bomber|parka|puffer|padded|down\s*jacket|cotton\s*jacket|coach\s*jacket|varsity|anthem(\s*jacket)?|walkout|presentation(\s*jacket)?|track\s*top|track\s*jacket|training\s*jacket|drill\s*top|half[\s-]*zip|full[\s-]*zip|1\/4[\s-]*zip|quarter[\s-]*zip|zip[\s-]*up|zipper|warm[\s-]*up|casaco|jaqueta|blusa\s*de\s*frio|sobretudo|cardigan)\b/i.test(
+        original
+      ));
+
+  const isOuterwear = isWindbreaker || isTracksuit || isHoodie || isJacket;
+  const isPolo = !isOuterwear && (forced === 'Polo' || /\b(polo)\b/i.test(original));
   const isShorts =
-    !isTracksuit && (forced === 'Shorts' || /\b(shorts?|bermuda|cal[çc][ãa]o)\b/i.test(original));
+    !isOuterwear && (forced === 'Shorts' || /\b(shorts?|bermuda|cal[çc][ãa]o)\b/i.test(original));
   const isKids =
     forced === 'Infantil' || /\b(kids?|child(ren)?|youth|infantil|baby)\b/i.test(original);
-  const isKit = !isTracksuit && /\b(kit|set|conjunto)\b/i.test(original);
+  const isKit = !isOuterwear && /\b(kit|set|conjunto)\b/i.test(original);
   const isLongSleeve =
-    forced === 'Manga Longa' || /\b(long\s*sleeve|manga\s*longa|manga\s*comprida|l\/s|\bls\b)\b/i.test(original);
+    !isOuterwear &&
+    (forced === 'Manga Longa' || /\b(long\s*sleeve|manga\s*longa|manga\s*comprida|l\/s|\bls\b)\b/i.test(original));
   const isRetro =
     forced === 'Retrô' || /\b(retr[ôo]|vintage|classic)\b/i.test(original);
   const isWomen =
     forced === 'Feminino' || /\b(wom[ae]n'?s?|female|ladies|lady|feminina|feminino|babylook)\b/i.test(original);
   const isBasketball =
-    forced === 'Basquete' ||
-    /\b(nba|basketball|basquete|swingman|city\s*edition|icon\s*edition|statement\s*edition|regata)\b/i.test(original);
+    !isOuterwear &&
+    (forced === 'Basquete' ||
+      /\b(nba|basketball|basquete|swingman|city\s*edition|icon\s*edition|statement\s*edition|regata)\b/i.test(original));
 
   // 2. Detecta Modelo Principal
   let model = 'Torcedor';
@@ -139,7 +229,7 @@ function parseJerseyMetadata(rawTitle, defaultModel = 'auto') {
     edition = 'Treino';
   }
 
-  // 4. Detecta Ano / Temporada (ex: 2025/2026, 25/26, 26-27, 2026, 1980)
+  // 4. Detecta Ano / Temporada (ex: 2025/2026, 25/26, 26-27, 2026, 1998)
   let year = '';
   const seasonMatch = original.match(/\b((?:19|20)?\d{2})\s*[\/\-]\s*((?:19|20)?\d{2})\b/);
   if (seasonMatch) {
@@ -147,43 +237,58 @@ function parseJerseyMetadata(rawTitle, defaultModel = 'auto') {
     const y2 = seasonMatch[2].length === 4 ? seasonMatch[2].slice(2) : seasonMatch[2];
     year = `${y1}/${y2}`;
   } else {
-    const singleYearMatch = original.match(/\b(19[5-9]\d|20[0-3]\d)\b/);
-    if (singleYearMatch) {
-      year = singleYearMatch[1];
+    const twoYearsMatch = original.match(/\b(20[1-3]\d)\s+(20[1-3]\d)\b/);
+    if (twoYearsMatch) {
+      year = `${twoYearsMatch[1].slice(2)}/${twoYearsMatch[2].slice(2)}`;
+    } else {
+      const singleYearMatch = original.match(/\b(19[5-9]\d|20[0-3]\d)\b/);
+      if (singleYearMatch) {
+        year = singleYearMatch[1];
+      }
     }
   }
 
-  // 5. Limpa o Nome do Time removendo tags de tamanho, ano, tipo e termos em inglês
+  // 5. Limpa agressivamente sujeiras de catálogo Yupoo para deixar o nome do time simples e limpo
   let team = original
+    // Códigos internos, preços, SKUs (#1234, NO.12, 90RMB, $20, ¥85, 1:1)
+    .replace(/(#|no\.?\s*)\d+[a-z0-9-]*/gi, ' ')
+    .replace(/\b\d+\s*(rmb|usd|cny|yuan)\b/gi, ' ')
+    .replace(/[$¥€£]\s*\d+(?:[.,]\d+)?/g, ' ')
+    .replace(/\b1\s*:\s*1\b/g, ' ')
+    // Anos e temporadas
     .replace(/\b((?:19|20)?\d{2})\s*[\/\-]\s*((?:19|20)?\d{2})\b/g, ' ')
     .replace(/\b(19[5-9]\d|20[0-3]\d)\b/g, ' ')
+    // Grades de tamanho (S-4XL, M~XXL, S/M/L/XL, 16-28)
     .replace(/\b(X?S|M|L|X{1,4}L|[2-5]XL|P|G|GG|XG)\s*[-–~\/]\s*(X?S|M|L|X{1,4}L|[2-5]XL|P|G|GG|XG)\b/gi, ' ')
     .replace(/\b(16|18|20|22|24|26|28)\s*[-–~\/]\s*(16|18|20|22|24|26|28)\b/gi, ' ')
-    .replace(/\b(player(\s*version)?|fan(s)?(\s*version)?|authentic|stadium|match(\s*issue)?|pro\s*version|thai\s*quality|aaa\+?)\b/gi, ' ')
-    .replace(/\b(home|away|third|fourth|1st|2nd|3rd|4th|special(\s*edition)?|limited|anniversary|commemorative|pre[\s-]*match|training|goalkeeper|gk)\b/gi, ' ')
-    .replace(/\b(wom[ae]n'?s?|female|ladies|lady|feminina|feminino|babylook|kids?|child(ren)?|youth|infantil|baby)\b/gi, ' ')
-    .replace(/\b(windbreaker|windrunner|corta[\s-]*vento|anorak|tracksuit|training\s*suit|agasalho|hoodie|sweatshirt|pullover|fleece|moletom|anthem\s*jacket|jacket|coat|casaco|jaqueta|polo)\b/gi, ' ')
+    .replace(/\b([2-5]xl|xxl|xxxl|xs|xl|sizes?|tam(anho)?s?)\b/gi, ' ')
+    // Versões e tags de qualidade
+    .replace(/\b(player(\s*version)?|fan(s)?(\s*version)?|authentic|stadium|match(\s*issue)?|pro\s*version|thai(\s*quality)?|top\s*quality|high\s*quality|best\s*quality|aaa\+?|replica|version|edition|official|original)\b/gi, ' ')
+    // Marcas e tecnologias de tecido que poluem o título
+    .replace(/\b(nike|adidas|puma|kappa|umbro|new\s*balance|under\s*armour|mizuno|macron|joma|hummel|castore|le\s*coq\s*sportif|jordan|dri[\s-]*fit|aeroready|heat\.?rdy|climalite|drycell)\b/gi, ' ')
+    // Termos de uniforme
+    .replace(/\b(home|away|third|fourth|1st|2nd|3rd|4th|special(\s*edition)?|limited|anniversary|commemorative|pre[\s-]*match|training|goalkeeper|gk|titular|reserva|visitante|terceira|quarta|goleiro|treino)\b/gi, ' ')
+    // Público / gênero
+    .replace(/\b(wom[ae]n'?s?|female|ladies|lady|feminina|feminino|babylook|men'?s?|mens|man|male|masculin[ao]|adult|unisex|kids?|child(ren)?|youth|infantil|baby)\b/gi, ' ')
+    // Peças de frio / casacos / agasalhos / detalhes de zíper
+    .replace(/\b(windbreaker|windrunner|windproof|rain\s*jacket|shell\s*jacket|corta[\s-]*vento|anorak|imperme[áa]vel|tracksuit|track\s*suit|training\s*suit|agasalho|hoodie|hooded|with\s*hood|sweatshirt|pullover|fleece|sweater|moletom|blus[ãa]o|anthem(\s*jacket)?|walkout|presentation(\s*jacket)?|track\s*top|track\s*jacket|training\s*jacket|drill\s*top|bomber|parka|puffer|padded|down\s*jacket|cotton\s*jacket|coach\s*jacket|varsity|jacket|coat|casaco|jaqueta|blusa\s*de\s*frio|sobretudo|cardigan|half[\s-]*zip|full[\s-]*zip|1\/4[\s-]*zip|quarter[\s-]*zip|zip[\s-]*up|zipper|warm[\s-]*up|polo)\b/gi, ' ')
+    // Termos genéricos de vestuário / esporte / marketing
     .replace(/\b(nba|basketball|basquete|swingman|city\s*edition|icon\s*edition|statement\s*edition|regata)\b/gi, ' ')
-    .replace(/\b(retro|retr[ôo]|vintage|classic|long\s*sleeve|short\s*sleeve|manga\s*longa|manga\s*comprida|l\/s|\bls\b|jersey|jerseys|shirt|t-?shirt|soccer|football|shorts?|bermuda|kit|set|camisa|jogador|torcedor|edi[çc][ãa]o\s*especial)\b/gi, ' ')
-    .replace(/[|•()\[\]_,]+/g, ' ')
+    .replace(/\b(retro|retr[ôo]|vintage|classic|long\s*sleeve|short\s*sleeve|manga\s*longa|manga\s*comprida|l\/s|\bls\b|jersey|jerseys|shirt|t-?shirt|top|pants|trousers|cal[çc]a|soccer|football|sportswear|sports?|outdoor|casual|winter|autumn|spring|summer|waterproof|breathable|slim\s*fit|oversized|cotton|polyester|shorts?|bermuda|cal[çc][ãa]o|kit|set|suit|conjunto|camisa|camiseta|jogador|torcedor|edi[çc][ãa]o\s*especial|new\s*arrival|hot\s*sale|free\s*shipping|with\s*tag|no\s*sponsor|full\s*patch)\b/gi, ' ')
+    // Cores soltas em inglês comuns em títulos de fornecedores
+    .replace(/\b(black|white|red|blue|navy|dark\s*blue|light\s*blue|sky\s*blue|royal\s*blue|green|yellow|grey|gray|pink|purple|gold|silver|orange|beige|cream|brown|maroon|burgundy|khaki|olive)\b/gi, ' ')
+    .replace(/[|•()\[\]_+,/&]+/g, ' ')
+    .replace(/\s+-\s+/g, ' ')
     .replace(/\s+/g, ' ')
     .trim();
 
   if (!team || team.length < 2) {
-    team = original.slice(0, 60);
+    team = original.slice(0, 50);
   }
 
-  // Capitalização limpa do nome do time
-  team = team
-    .split(' ')
-    .map((w) => {
-      if (['da', 'de', 'do', 'dos', 'das', 'e', 'del', 'la'].includes(w.toLowerCase())) return w.toLowerCase();
-      if (/^[A-Z]{2,4}$/.test(w)) return w;
-      return w.charAt(0).toUpperCase() + w.slice(1).toLowerCase();
-    })
-    .join(' ');
+  team = simplifyTeamName(team);
 
-  // 6. Monta nome profissional padronizado em PT-BR
+  // 6. Monta nome SIMPLES, LIMPO e PROFISSIONAL em PT-BR
   let prefix = 'Camisa';
   if (isWindbreaker) {
     prefix = 'Corta-Vento';
@@ -194,11 +299,11 @@ function parseJerseyMetadata(rawTitle, defaultModel = 'auto') {
   } else if (isJacket) {
     prefix = 'Casaco';
   } else if (isPolo) {
-    prefix = 'Camisa Polo';
+    prefix = 'Polo';
   } else if (isShorts && !isKit) {
-    prefix = isRetro ? 'Shorts Retrô' : 'Shorts';
+    prefix = 'Shorts';
   } else if (isBasketball) {
-    prefix = isRetro ? 'Regata Basquete Retrô' : 'Regata Basquete';
+    prefix = 'Regata';
   } else if (isKit) {
     prefix = isKids ? 'Kit Infantil' : 'Kit';
   } else if (edition === 'Camisa 1' || edition === 'Camisa 2' || edition === 'Camisa 3') {
@@ -207,44 +312,48 @@ function parseJerseyMetadata(rawTitle, defaultModel = 'auto') {
 
   const nameParts = [prefix, team];
   if (year) nameParts.push(year);
-  if (isRetro && !prefix.includes('Retrô')) nameParts.push('Retrô');
+
+  // Mantém o nome curto e direto: só acrescenta complemento essencial
+  if (isRetro && !isOuterwear) nameParts.push('Retrô');
   if (isLongSleeve) nameParts.push('Manga Longa');
-  if (edition && !prefix.startsWith('Camisa 1') && !prefix.startsWith('Camisa 2') && !prefix.startsWith('Camisa 3')) {
-    if (isShorts && edition.startsWith('Camisa ')) {
-      nameParts.push(edition.replace('Camisa', 'Uniforme'));
-    } else {
-      nameParts.push(edition);
-    }
+  if (
+    edition &&
+    !isOuterwear &&
+    !isShorts &&
+    edition !== 'Camisa 1' &&
+    edition !== 'Camisa 2' &&
+    edition !== 'Camisa 3'
+  ) {
+    nameParts.push(edition);
   }
 
-  // Sufixo de modelo entre parênteses quando relevante
-  const isOuterwear = isWindbreaker || isTracksuit || isHoodie || isJacket;
-  if (isWomen && !nameParts.join(' ').includes('Feminino')) {
+  // Sufixo curto entre parênteses apenas quando diferencia o modelo
+  if (isWomen) {
     nameParts.push('(Feminino)');
   } else if (isKids && !prefix.includes('Infantil')) {
     nameParts.push('(Infantil)');
-  } else if (!isOuterwear && !isShorts && !isBasketball && !isPolo) {
-    if (model === 'Jogador' || model === 'Torcedor') {
-      nameParts.push(`(${model})`);
+  } else if (!isOuterwear && !isShorts && !isBasketball && !isPolo && !isRetro && !isKit) {
+    if (model === 'Jogador') {
+      nameParts.push('(Jogador)');
     }
   }
 
-  const formattedName = nameParts.join(' ').replace(/\s+/g, ' ').trim().slice(0, 140);
+  const formattedName = nameParts.join(' ').replace(/\s+/g, ' ').trim().slice(0, 110);
 
   const descParts = [`Time: ${team}`];
-  if (year) descParts.push(`Ano/Temporada: ${year}`);
-  if (edition) descParts.push(`Uniforme: ${edition}`);
+  if (year) descParts.push(`Temporada: ${year}`);
+  if (edition && !isOuterwear) descParts.push(`Uniforme: ${edition}`);
   descParts.push(`Modelo: ${model}${isLongSleeve ? ' • Manga Longa' : ''}${isRetro && model !== 'Retrô' ? ' • Retrô' : ''}`);
   const formattedDescription = `${descParts.join(' | ')} • Qualidade premium com acabamento oficial.`;
 
-  // 7. Categoria sugerida automaticamente para separar Shorts, Feminino, Corta-Vento, Casacos, NBA, etc.
+  // 7. Categoria sugerida automaticamente para colocar cada peça na aba certa
   let suggestedCategory = 'Camisas de futebol';
-  if (isShorts && !isKit) {
-    suggestedCategory = 'Shorts e Bermudas';
-  } else if (isWindbreaker) {
+  if (isWindbreaker) {
     suggestedCategory = 'Corta-Vento';
   } else if (isJacket || isHoodie || isTracksuit) {
     suggestedCategory = 'Casacos e Agasalhos';
+  } else if (isShorts && !isKit) {
+    suggestedCategory = 'Shorts e Bermudas';
   } else if (isBasketball) {
     suggestedCategory = 'NBA';
   } else if (isWomen) {
@@ -265,6 +374,7 @@ function parseJerseyMetadata(rawTitle, defaultModel = 'auto') {
     year,
     edition: edition || 'Padrão',
     model,
+    isOuterwear,
     suggestedCategory,
     formattedName,
     formattedDescription
