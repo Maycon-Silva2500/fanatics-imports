@@ -1532,6 +1532,7 @@ function updateBulkDeleteBar() {
   const btn = document.getElementById('bulkDeleteProductsBtn');
   const moveWrap = document.getElementById('bulkMoveCategoryWrap');
   const priceBtn = document.getElementById('bulkPriceProductsBtn');
+  const cleanBtn = document.getElementById('bulkCleanNamesBtn');
   const allCbs = document.querySelectorAll('.product-select-cb');
   const selectAllCb = document.getElementById('selectAllProductsCheckbox');
 
@@ -1550,6 +1551,10 @@ function updateBulkDeleteBar() {
 
   if (priceBtn) {
     priceBtn.style.display = selectedIds.length > 0 ? 'inline-flex' : 'none';
+  }
+
+  if (cleanBtn) {
+    cleanBtn.style.display = selectedIds.length > 0 ? 'inline-flex' : 'none';
   }
 
   if (selectAllCb && allCbs.length > 0) {
@@ -1716,6 +1721,32 @@ async function updateSelectedProductsPrice() {
     await loadProductsAndStock();
   } else {
     showAdminToast(data.error || 'Erro ao atualizar preços.');
+  }
+}
+
+async function cleanSelectedProductsNames() {
+  const ids = getSelectedProductIds();
+  if (ids.length === 0) return;
+
+  if (
+    !confirm(
+      `Limpar automaticamente o nome e a aba de ${ids.length} ${ids.length === 1 ? 'produto selecionado' : 'produtos selecionados'} (removendo textos de fornecedor/Yupoo)?`
+    )
+  ) {
+    return;
+  }
+
+  const res = await apiFetch('/api/products/bulk-clean-names', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ ids })
+  });
+  const data = await res.json();
+  if (res.ok) {
+    showAdminToast(data.message || 'Nomes limpos com sucesso!');
+    await loadProductsAndStock();
+  } else {
+    showAdminToast(data.error || 'Erro ao limpar nomes.');
   }
 }
 

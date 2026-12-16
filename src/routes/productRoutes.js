@@ -9,7 +9,7 @@ const path = require('path');
 const fs = require('fs');
 const { dbRun, dbGet, dbAll, runInTransaction, generateDefaultSvg } = require('../config/db');
 const { verifyAdminToken } = require('../middlewares/authMiddleware');
-const { resolveAlbumUrls, scrapeYupooAlbum, sleep } = require('../services/yupooService');
+const { resolveAlbumUrls, scrapeYupooAlbum, parseJerseyMetadata, sleep } = require('../services/yupooService');
 const { persistUploadedDiskFile, deleteMediaByUrl } = require('../services/mediaService');
 const { appendSizeChartImage, getSizeChartUrlForProduct } = require('../services/sizeChartService');
 
@@ -695,6 +695,42 @@ router.post('/products/bulk-price', verifyAdminToken, async (req, res) => {
   } catch (err) {
     console.error('[ERRO POST /api/products/bulk-price]:', err);
     res.status(500).json({ error: 'Erro ao atualizar preços em massa.' });
+  }
+});
+
+// POST /api/products/bulk-clean-names — Reprocessa títulos antigos sujos do Yupoo e ajusta categoria (Protegido)
+router.post('/products/bulk-clean-names', verifyAdminToken, async (req, res) => {
+  try {
+    const rawIds = Array.isArray(req.body.ids) ? req.body.ids : [];
+    const ids = [...new Set(rawIds.map((v) => parseInt(v, 10)).filter((n) => !isNaN(n) && n > 0))];
+    if (ids.length === 0) {
+      return res.status(400).json({ error: 'Selecione pelo menos um produto.' });
+    }
+
+    const placeholders = ids.map(() => '?').join(',');
+    const rows = await dbAll(`SELECT id, name, category FROM products WHERE id IN (${placeholders})`, ids);
+    let updatedCount = 0;
+
+    for (const row of rows) {
+      const meta = parseJerseyMetadata(row.name, 'auto');
+      const newName = meta.formattedName || row.name;
+      const autoMoveCats = new Set(['Casacos e Agasalhos', 'Corta-Vento', 'Shorts e Bermudas']);
+      const newCategory = autoMoveCats.has(meta.suggestedCategory) ? meta.suggestedCategory : row.category;
+
+      await dbRun(
+        `UPDATE products SET name = ?, category = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?`,
+        [newName, newCategory, row.id]
+      );
+      updatedCount++;
+    }
+
+    res.json({
+      message: `${updatedCount} ${updatedCount === 1 ? 'nome limpo' : 'nomes limpos'} com sucesso!`,
+      updatedCount
+    });
+  } catch (err) {
+    console.error('[ERRO POST /api/products/bulk-clean-names]:', err);
+    res.status(500).json({ error: 'Erro ao limpar nomes em massa.' });
   }
 });
 

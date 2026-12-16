@@ -2287,3 +2287,161 @@ img {
     border: 1px solid var(--border-color);
   }
 }
+
+/* ==========================================================================
+   ZOOM EM TELA CHEIA, PEDIR NO WHATSAPP E PRODUTOS RELACIONADOS NO MODAL
+   ========================================================================== */
+.modal-img-box {
+  position: relative;
+}
+
+.modal-img-box img {
+  cursor: zoom-in;
+}
+
+.zoom-hint-badge {
+  position: absolute;
+  bottom: 10px;
+  left: 10px;
+  background: rgba(0, 0, 0, 0.72);
+  color: #ffffff;
+  font-size: 0.7rem;
+  font-weight: 600;
+  padding: 4px 8px;
+  border-radius: 6px;
+  pointer-events: none;
+}
+
+.zoom-lightbox {
+  position: fixed;
+  inset: 0;
+  z-index: 9999;
+  background: rgba(0, 0, 0, 0.95);
+  display: none;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+  cursor: zoom-out;
+}
+
+.zoom-lightbox.open {
+  display: flex;
+}
+
+.zoom-lightbox img {
+  max-width: 96vw;
+  max-height: 92dvh;
+  object-fit: contain;
+  border-radius: 10px;
+  box-shadow: 0 20px 60px rgba(0, 0, 0, 0.8);
+}
+
+.zoom-lightbox-close {
+  position: fixed;
+  top: 16px;
+  right: 16px;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.14);
+  color: #ffffff;
+  font-size: 1.6rem;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 10000;
+}
+
+.btn-whatsapp-buy {
+  width: 100%;
+  margin-top: 8px;
+  min-height: 44px;
+  padding: 11px 16px;
+  border-radius: var(--radius-sm);
+  background: rgba(37, 211, 102, 0.14);
+  color: #25d366;
+  border: 1px solid rgba(37, 211, 102, 0.45);
+  font-weight: 700;
+  font-size: 0.9rem;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  transition: var(--transition);
+}
+
+.btn-whatsapp-buy:hover {
+  background: #25d366;
+  color: #051b0d;
+}
+
+.related-products-section {
+  grid-column: 1 / -1;
+  margin-top: 18px;
+  padding-top: 16px;
+  border-top: 1px solid var(--border-color);
+}
+
+.related-products-section h4 {
+  font-family: 'Rajdhani', sans-serif;
+  font-size: 1.05rem;
+  color: var(--green-primary);
+  margin-bottom: 10px;
+  letter-spacing: 0.5px;
+}
+
+.related-products-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.related-card {
+  background: var(--bg-secondary);
+  border: 1px solid var(--border-color);
+  border-radius: 8px;
+  overflow: hidden;
+  cursor: pointer;
+  transition: var(--transition);
+  text-align: left;
+}
+
+.related-card:hover {
+  border-color: var(--green-primary);
+  transform: translateY(-2px);
+}
+
+.related-card img {
+  width: 100%;
+  aspect-ratio: 1 / 1;
+  object-fit: cover;
+  display: block;
+}
+
+.related-card-body {
+  padding: 7px 8px;
+}
+
+.related-card-title {
+  font-size: 0.74rem;
+  font-weight: 600;
+  color: var(--text-primary);
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  line-height: 1.25;
+  margin-bottom: 3px;
+}
+
+.related-card-price {
+  font-size: 0.78rem;
+  font-weight: 800;
+  color: var(--green-primary);
+}
+
+@media (max-width: 640px) {
+  .related-products-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}

@@ -116,15 +116,20 @@ function copyBannerCoupon() {
   }
 }
 
+let storeWhatsappNumber = '5521999999999';
+
 async function syncStoreInfo() {
   try {
     const res = await fetch('/api/store-info');
     if (!res.ok) return;
     const info = await res.json();
     const waBtn = document.getElementById('floatingWhatsappBtn');
-    if (waBtn && info.whatsappNumber) {
-      const msg = encodeURIComponent(`Olá! Vim pelo site da ${info.storeName} e preciso de ajuda.`);
-      waBtn.href = `https://wa.me/${info.whatsappNumber}?text=${msg}`;
+    if (info.whatsappNumber) {
+      storeWhatsappNumber = info.whatsappNumber;
+      if (waBtn) {
+        const msg = encodeURIComponent(`Olá! Vim pelo site da ${info.storeName} e preciso de ajuda.`);
+        waBtn.href = `https://wa.me/${info.whatsappNumber}?text=${msg}`;
+      }
     }
     if (typeof storeShippingCfg !== 'undefined' && info.freeShippingThreshold !== undefined) {
       storeShippingCfg.freeShippingThreshold = Number(info.freeShippingThreshold);
@@ -472,11 +477,45 @@ function openProductModal(productId) {
         </div>`
       : '';
 
+  const relatedList = allProducts
+    .filter((item) => item.id !== product.id && item.available && item.stock > 0)
+    .sort((a, b) => {
+      const aSameCat = a.category === product.category ? 1 : 0;
+      const bSameCat = b.category === product.category ? 1 : 0;
+      return bSameCat - aSameCat;
+    })
+    .slice(0, 4);
+
+  const relatedHtml =
+    relatedList.length > 0
+      ? `
+        <div class="related-products-section">
+          <h4>VOCÊ TAMBÉM PODE GOSTAR</h4>
+          <div class="related-products-grid">
+            ${relatedList
+              .map(
+                (rel) => `
+                <button type="button" class="related-card" onclick="openProductModal(${Number(rel.id)})">
+                  <img src="${esc(rel.image)}" alt="${esc(rel.name)}" loading="lazy" />
+                  <div class="related-card-body">
+                    <div class="related-card-title">${esc(rel.name)}</div>
+                    <div class="related-card-price">${formatCurrency(getEffectivePrice(rel))}</div>
+                  </div>
+                </button>
+              `
+              )
+              .join('')}
+          </div>
+        </div>
+      `
+      : '';
+
   const modalBody = document.getElementById('modalProductBody');
   modalBody.innerHTML = `
     <div>
       <div class="modal-img-box">
-        <img id="modalMainImage" src="${esc(modalPhotos[0])}" alt="${esc(product.name)}" />
+        <img id="modalMainImage" src="${esc(modalPhotos[0])}" alt="${esc(product.name)}" onclick="openImageZoom()" title="Clique para ampliar" />
+        <span class="zoom-hint-badge">🔍 Ampliar</span>
         ${
           modalPhotos.length > 1
             ? `
@@ -546,18 +585,57 @@ function openProductModal(productId) {
         Adicionar ao Carrinho
       </button>
 
+      <button type="button" class="btn-whatsapp-buy" onclick="orderProductWhatsApp()">
+        💬 Pedir direto no WhatsApp
+      </button>
+
       <div class="modal-share-row">
         <button type="button" class="btn-share-wa" onclick="shareProductWhatsApp(${Number(product.id)})">
-          📤 Enviar no WhatsApp
+          📤 Compartilhar
         </button>
         <button type="button" class="btn-share-wa" onclick="copyProductLink(${Number(product.id)})">
           🔗 Copiar Link
         </button>
       </div>
     </div>
+    ${relatedHtml}
   `;
 
   document.getElementById('productModal').classList.add('open');
+  const modalBox = document.querySelector('#productModal .modal-content');
+  if (modalBox) modalBox.scrollTop = 0;
+}
+
+function openImageZoom() {
+  const src = modalPhotos[modalPhotoIndex] || document.getElementById('modalMainImage')?.src;
+  const lightbox = document.getElementById('imageZoomModal');
+  const zoomImg = document.getElementById('zoomLightboxImg');
+  if (!src || !lightbox || !zoomImg) return;
+  zoomImg.src = src;
+  lightbox.classList.add('open');
+  lightbox.setAttribute('aria-hidden', 'false');
+}
+
+function closeImageZoom() {
+  const lightbox = document.getElementById('imageZoomModal');
+  if (!lightbox) return;
+  lightbox.classList.remove('open');
+  lightbox.setAttribute('aria-hidden', 'true');
+}
+
+function orderProductWhatsApp() {
+  if (!selectedModalProduct) return;
+  const size = selectedModalSize || (selectedModalProduct.sizes && selectedModalProduct.sizes[0]) || 'M';
+  const customEnabled = document.getElementById('enableCustomCheckbox')?.checked;
+  const customName = customEnabled ? (document.getElementById('customNameInput')?.value || '').trim().toUpperCase() : '';
+  const customNumber = customEnabled ? (document.getElementById('customNumberInput')?.value || '').trim() : '';
+  const price = formatCurrency(getEffectivePrice(selectedModalProduct));
+  const customLine =
+    customName || customNumber ? `\nPersonalização: ${customName || '-'} #${customNumber || '-'}` : '';
+  const msg = encodeURIComponent(
+    `Olá! Quero pedir essa peça na Fanatics Imports:\n• Produto: ${selectedModalProduct.name}\n• Tamanho: ${size}${customLine}\n• Valor: ${price}\n• Link: ${window.location.origin}/?produto=${selectedModalProduct.id}`
+  );
+  window.open(`https://wa.me/${storeWhatsappNumber}?text=${msg}`, '_blank', 'noopener,noreferrer');
 }
 
 function selectModalSize(size, btnEl) {
@@ -790,8 +868,19 @@ document.addEventListener('DOMContentLoaded', () => {
     });
   }
 
+  const imageZoomModal = document.getElementById('imageZoomModal');
+  const closeImageZoomBtn = document.getElementById('closeImageZoomBtn');
+  if (closeImageZoomBtn) closeImageZoomBtn.addEventListener('click', closeImageZoom);
+  if (imageZoomModal) {
+    imageZoomModal.addEventListener('click', closeImageZoom);
+  }
+
   document.addEventListener('keydown', (e) => {
     if (e.key === 'Escape') {
+      if (imageZoomModal?.classList.contains('open')) {
+        closeImageZoom();
+        return;
+      }
       modalOverlay?.classList.remove('open');
       sizeModal?.classList.remove('open');
       policyModal?.classList.remove('open');
