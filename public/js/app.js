@@ -288,7 +288,10 @@ function renderProducts() {
       const isAvailable = product.available && product.stock > 0;
       const isFav = favs.has(Number(product.id));
       const secondaryImg =
-        Array.isArray(product.images) && product.images.length > 1 && product.images[1] !== product.image
+        Array.isArray(product.images) &&
+        product.images.length > 1 &&
+        product.images[1] !== product.image &&
+        !String(product.images[1]).startsWith('/img/medidas/')
           ? product.images[1]
           : null;
 

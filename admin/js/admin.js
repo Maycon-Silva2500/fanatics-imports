@@ -458,7 +458,8 @@ function editProduct(id) {
 function renderEditProductGallery(product) {
   const box = document.getElementById('editProductGallery');
   if (!box) return;
-  const imgs = Array.isArray(product.images) && product.images.length > 0 ? product.images : [product.image];
+  const rawImgs = Array.isArray(product.images) && product.images.length > 0 ? product.images : [product.image];
+  const imgs = rawImgs.filter((u) => !String(u).startsWith('/img/medidas/'));
   if (imgs.length <= 1) {
     box.style.display = 'none';
     box.innerHTML = '';

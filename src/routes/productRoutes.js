@@ -11,6 +11,7 @@ const { dbRun, dbGet, dbAll, runInTransaction, generateDefaultSvg } = require('.
 const { verifyAdminToken } = require('../middlewares/authMiddleware');
 const { resolveAlbumUrls, scrapeYupooAlbum, sleep } = require('../services/yupooService');
 const { persistUploadedDiskFile, deleteMediaByUrl } = require('../services/mediaService');
+const { appendSizeChartImage, getSizeChartUrlForProduct } = require('../services/sizeChartService');
 
 const router = express.Router();
 
@@ -65,13 +66,21 @@ function formatProductRow(row) {
     }
   } catch {}
 
+  const productMeta = {
+    name: row.name,
+    category: row.category,
+    description: row.description || ''
+  };
+  const imagesWithSizeChart = appendSizeChartImage(parsedImages, productMeta);
+
   return {
     id: row.id,
     name: row.name,
     description: row.description || '',
     category: row.category,
     image: row.image,
-    images: parsedImages,
+    images: imagesWithSizeChart,
+    sizeChartImage: getSizeChartUrlForProduct(productMeta),
     price: Number(row.price),
     promoPrice: row.promo_price !== null ? Number(row.promo_price) : null,
     sizes: parsedSizes,
