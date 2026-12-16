@@ -547,13 +547,24 @@ function openProductModal(productId) {
         </div>
         <div class="size-selector" id="modalSizeSelector">
           ${product.sizes
-            .map(
-              (size, idx) => `
+            .map((size, idx) => {
+              const kidsAgeMap = {
+                '16': '2–3a',
+                '18': '3–4a',
+                '20': '4–5a',
+                '22': '6–7a',
+                '24': '8–9a',
+                '26': '10–11a',
+                '28': '12–13a'
+              };
+              const ageHint = kidsAgeMap[String(size).trim()];
+              const label = ageHint ? `${esc(size)} (${ageHint})` : esc(size);
+              return `
               <button type="button" class="size-btn ${idx === 0 ? 'selected' : ''}" onclick="selectModalSize('${esc(size)}', this)">
-                ${esc(size)}
+                ${label}
               </button>
-            `
-            )
+            `;
+            })
             .join('')}
         </div>
       </div>

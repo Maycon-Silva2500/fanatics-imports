@@ -50,6 +50,15 @@ const upload = multer({
   limits: { fileSize: 5 * 1024 * 1024 } // 5 MB por foto
 });
 
+const KIDS_SIZES = ['16', '18', '20', '22', '24', '26', '28'];
+
+function isKidsProduct(name, category, sizes = []) {
+  const cat = String(category || '').toLowerCase();
+  const nm = String(name || '').toLowerCase();
+  const hasInfantilTag = Array.isArray(sizes) && sizes.some((s) => String(s).toLowerCase() === 'infantil');
+  return cat.includes('infantil') || /\b(infantil|kids?|crian[çc]a)\b/i.test(nm) || hasInfantilTag;
+}
+
 function formatProductRow(row) {
   if (!row) return null;
   let parsedSizes = ['P', 'M', 'G', 'GG'];
@@ -58,6 +67,19 @@ function formatProductRow(row) {
   try {
     parsedSizes = JSON.parse(row.sizes);
   } catch {}
+
+  if (!Array.isArray(parsedSizes) || parsedSizes.length === 0) {
+    parsedSizes = ['P', 'M', 'G', 'GG'];
+  }
+
+  // Se for produto infantil sem numeração infantil cadastrada (ex: salvo com P/M/G/GG ou "Infantil"),
+  // exibe automaticamente os números infantis oficiais (16 ao 28).
+  if (isKidsProduct(row.name, row.category, parsedSizes)) {
+    const hasNumericKids = parsedSizes.some((s) => /^(16|18|20|22|24|26|28)$/.test(String(s).trim()));
+    if (!hasNumericKids) {
+      parsedSizes = [...KIDS_SIZES];
+    }
+  }
 
   try {
     parsedImages = JSON.parse(row.images);
@@ -538,6 +560,11 @@ router.post('/products/import-yupoo', verifyAdminToken, async (req, res) => {
           await dbRun(`INSERT INTO categories (name, slug, active) VALUES (?, ?, 1)`, [finalCategory, slug]);
         }
 
+        const finalSizes =
+          isKidsProduct(album.title, finalCategory, parsedSizes) || album.meta?.model === 'Infantil'
+            ? KIDS_SIZES
+            : parsedSizes;
+
         const result = await dbRun(
           `INSERT INTO products (name, description, category, image, images, price, promo_price, sizes, available, customizable, stock)
            VALUES (?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?)`,
@@ -549,7 +576,7 @@ router.post('/products/import-yupoo', verifyAdminToken, async (req, res) => {
             JSON.stringify(album.images),
             numericPrice,
             numericPromo,
-            JSON.stringify(parsedSizes),
+            JSON.stringify(finalSizes),
             isCustomizable,
             numericStock
           ]

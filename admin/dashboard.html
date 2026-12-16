@@ -376,14 +376,27 @@
                 </div>
 
                 <div class="form-group">
-                  <label>Tamanhos Disponíveis *</label>
+                  <div style="display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 6px;">
+                    <label style="margin: 0;">Tamanhos Disponíveis *</label>
+                    <div style="display: flex; gap: 6px;">
+                      <button type="button" class="btn-secondary" style="padding: 3px 8px; min-height: 26px; font-size: 0.72rem;" onclick="applySizePreset('adult')">Adulto (P–GG)</button>
+                      <button type="button" class="btn-secondary" style="padding: 3px 8px; min-height: 26px; font-size: 0.72rem;" onclick="applySizePreset('kids')">Infantil (16–28)</button>
+                    </div>
+                  </div>
                   <div class="sizes-grid" id="pSizesGroup">
                     <label class="size-chip-check"><input type="checkbox" value="P" checked /> P</label>
                     <label class="size-chip-check"><input type="checkbox" value="M" checked /> M</label>
                     <label class="size-chip-check"><input type="checkbox" value="G" checked /> G</label>
                     <label class="size-chip-check"><input type="checkbox" value="GG" checked /> GG</label>
                     <label class="size-chip-check"><input type="checkbox" value="XG" /> XG</label>
-                    <label class="size-chip-check"><input type="checkbox" value="Infantil" /> Infantil</label>
+                    <label class="size-chip-check"><input type="checkbox" value="2XG" /> 2XG</label>
+                    <label class="size-chip-check"><input type="checkbox" value="16" /> 16 (2–3a)</label>
+                    <label class="size-chip-check"><input type="checkbox" value="18" /> 18 (3–4a)</label>
+                    <label class="size-chip-check"><input type="checkbox" value="20" /> 20 (4–5a)</label>
+                    <label class="size-chip-check"><input type="checkbox" value="22" /> 22 (6–7a)</label>
+                    <label class="size-chip-check"><input type="checkbox" value="24" /> 24 (8–9a)</label>
+                    <label class="size-chip-check"><input type="checkbox" value="26" /> 26 (10–11a)</label>
+                    <label class="size-chip-check"><input type="checkbox" value="28" /> 28 (12–13a)</label>
                   </div>
                 </div>
 

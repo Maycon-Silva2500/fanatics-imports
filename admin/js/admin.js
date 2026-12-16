@@ -1750,7 +1750,24 @@ async function cleanSelectedProductsNames() {
   }
 }
 
+function applySizePreset(preset) {
+  const kids = ['16', '18', '20', '22', '24', '26', '28'];
+  const adult = ['P', 'M', 'G', 'GG'];
+  const target = preset === 'kids' ? kids : adult;
+  document.querySelectorAll('#pSizesGroup input[type="checkbox"]').forEach((cb) => {
+    cb.checked = target.includes(cb.value);
+  });
+}
+
 document.addEventListener('DOMContentLoaded', () => {
   document.getElementById('adminProdSearchInput')?.addEventListener('input', renderAdminProductsTable);
   document.getElementById('adminProdCategoryFilter')?.addEventListener('change', renderAdminProductsTable);
+  document.getElementById('pCategory')?.addEventListener('change', (e) => {
+    if (document.getElementById('editProdId')?.value) return;
+    if (String(e.target.value || '').toLowerCase().includes('infantil')) {
+      applySizePreset('kids');
+    } else {
+      applySizePreset('adult');
+    }
+  });
 });
