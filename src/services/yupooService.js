@@ -443,11 +443,16 @@ function normalizeYupooImageUrl(rawSrc) {
   }
 }
 
-// Chave única da imagem no Yupoo (ignora diferença entre small/medium/big/square)
+// Chave única da imagem no Yupoo: usa o diretório único da foto (/<usuario>/<id_foto>),
+// pois a capa vem como /<user>/<id>/medium.png enquanto a galeria vem como /<user>/<id>/<hash>.png
 function getYupooImageKey(url) {
   try {
     const u = new URL(url);
-    return u.pathname.replace(/\/(small|medium|big|square|raw)\.(jpe?g|png|webp)$/i, '').toLowerCase();
+    const parts = u.pathname.split('/').filter(Boolean);
+    if (parts.length >= 3) {
+      return `/${parts[0]}/${parts[1]}`.toLowerCase();
+    }
+    return u.pathname.replace(/\/[^/]+\.(jpe?g|png|webp)$/i, '').toLowerCase();
   } catch {
     return String(url || '').toLowerCase();
   }
