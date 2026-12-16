@@ -386,7 +386,20 @@ function copyProductLink(productId) {
   }
 }
 
-function openSizeGuideModal() {
+function selectSizeGuideChart(chartUrl) {
+  const url = chartUrl || '/img/medidas/torcedor.svg';
+  const img = document.getElementById('sizeGuideImage');
+  if (img) img.src = url;
+  document.querySelectorAll('#sizeGuideTabs .model-filter-pill').forEach((btn) => {
+    btn.classList.toggle('active', btn.dataset.chart === url);
+  });
+}
+
+function openSizeGuideModal(chartUrl) {
+  const targetUrl = typeof chartUrl === 'string' && chartUrl.startsWith('/img/medidas/')
+    ? chartUrl
+    : '/img/medidas/torcedor.svg';
+  selectSizeGuideChart(targetUrl);
   document.getElementById('sizeGuideModal')?.classList.add('open');
 }
 
@@ -491,7 +504,7 @@ function openProductModal(productId) {
       <div>
         <div style="display: flex; justify-content: space-between; align-items: center;">
           <strong style="font-size: 0.85rem; color: var(--text-secondary);">1. SELECIONE O TAMANHO:</strong>
-          <button type="button" class="size-guide-btn" onclick="openSizeGuideModal()">📏 Ver Guia de Medidas</button>
+          <button type="button" class="size-guide-btn" onclick="openSizeGuideModal('${esc(product.sizeChartImage || '/img/medidas/torcedor.svg')}')">📏 Ver Guia de Medidas</button>
         </div>
         <div class="size-selector" id="modalSizeSelector">
           ${product.sizes
@@ -757,13 +770,16 @@ document.addEventListener('DOMContentLoaded', () => {
   const openSizeBtn = document.getElementById('openSizeGuideBtn');
   const closeSizeBtn = document.getElementById('closeSizeGuideModal');
   const sizeModal = document.getElementById('sizeGuideModal');
-  if (openSizeBtn) openSizeBtn.addEventListener('click', openSizeGuideModal);
+  if (openSizeBtn) openSizeBtn.addEventListener('click', () => openSizeGuideModal());
   if (closeSizeBtn) closeSizeBtn.addEventListener('click', () => sizeModal.classList.remove('open'));
   if (sizeModal) {
     sizeModal.addEventListener('click', (e) => {
       if (e.target === sizeModal) sizeModal.classList.remove('open');
     });
   }
+  document.querySelectorAll('#sizeGuideTabs .model-filter-pill').forEach((btn) => {
+    btn.addEventListener('click', () => selectSizeGuideChart(btn.dataset.chart));
+  });
 
   const closePolicyBtn = document.getElementById('closePolicyModal');
   const policyModal = document.getElementById('policyModal');

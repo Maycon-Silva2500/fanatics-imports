@@ -71,7 +71,6 @@ function formatProductRow(row) {
     category: row.category,
     description: row.description || ''
   };
-  const imagesWithSizeChart = appendSizeChartImage(parsedImages, productMeta);
 
   return {
     id: row.id,
@@ -79,7 +78,7 @@ function formatProductRow(row) {
     description: row.description || '',
     category: row.category,
     image: row.image,
-    images: imagesWithSizeChart,
+    images: parsedImages,
     sizeChartImage: getSizeChartUrlForProduct(productMeta),
     price: Number(row.price),
     promoPrice: row.promo_price !== null ? Number(row.promo_price) : null,

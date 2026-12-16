@@ -47,8 +47,12 @@ function decodeHtmlEntities(str) {
 
 function cleanAlbumTitle(rawTitle) {
   let title = decodeHtmlEntities(rawTitle)
-    .replace(/\|\s*Yupoo.*$/i, '')
-    .replace(/-\s*Yupoo.*$/i, '')
+    // Remove sufixos de catálogo/fornecedor Yupoo (ex: "Álbum KANG Team ✅ Supplier Product Catalog", "| Yupoo")
+    .replace(/(?:\||-|—|–)?\s*(?:[áa]lbum|album)\b[\s\S]*$/i, '')
+    .replace(/\b(?:supplier|product\s*catalog|catalog|yupoo)\b[\s\S]*$/i, '')
+    // Remove caracteres chineses/asiáticos (ex: 档口) e emojis (ex: ✅, 🔥)
+    .replace(/[\u3000-\u9fff\uf900-\ufaff]+/g, ' ')
+    .replace(/[\u{1F300}-\u{1FAFF}\u2600-\u27BF\uFE0F]/gu, ' ')
     .replace(/\s+/g, ' ')
     .trim();
   if (!title || title.length < 2) {
@@ -258,6 +262,8 @@ function parseJerseyMetadata(rawTitle, defaultModel = 'auto') {
     // Anos e temporadas
     .replace(/\b((?:19|20)?\d{2})\s*[\/\-]\s*((?:19|20)?\d{2})\b/g, ' ')
     .replace(/\b(19[5-9]\d|20[0-3]\d)\b/g, ' ')
+    // Códigos numéricos soltos de banca/estoque do fornecedor (ex: 1116, 0023, 8821)
+    .replace(/\b\d{3,6}\b/g, ' ')
     // Grades de tamanho (S-4XL, M~XXL, S/M/L/XL, 16-28)
     .replace(/\b(X?S|M|L|X{1,4}L|[2-5]XL|P|G|GG|XG)\s*[-–~\/]\s*(X?S|M|L|X{1,4}L|[2-5]XL|P|G|GG|XG)\b/gi, ' ')
     .replace(/\b(16|18|20|22|24|26|28)\s*[-–~\/]\s*(16|18|20|22|24|26|28)\b/gi, ' ')

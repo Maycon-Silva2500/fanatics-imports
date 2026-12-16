@@ -278,29 +278,27 @@
 
   <!-- Modal de Guia de Medidas -->
   <div class="modal-overlay" id="sizeGuideModal">
-    <div class="modal-content" style="max-width: 620px; padding: 28px;">
+    <div class="modal-content" style="max-width: 680px; padding: 22px;">
       <button type="button" class="modal-close" id="closeSizeGuideModal">×</button>
-      <h2 style="font-size: 1.6rem; margin-bottom: 6px;">GUIA DE <span style="color: var(--green-primary);">MEDIDAS</span></h2>
-      <p style="color: var(--text-secondary); font-size: 0.86rem;">
-        Medidas aproximadas em centímetros (pode haver variação de 1 a 2 cm).
+      <h2 style="font-size: 1.5rem; margin-bottom: 6px;">GUIA DE <span style="color: var(--green-primary);">MEDIDAS</span></h2>
+      <p style="color: var(--text-secondary); font-size: 0.84rem; margin-bottom: 12px;">
+        Selecione o modelo para ver a tabela oficial de medidas da Fanatics Imports:
       </p>
-      <table class="size-guide-table">
-        <thead>
-          <tr>
-            <th>Tamanho</th>
-            <th>Largura (cm)</th>
-            <th>Comprimento (cm)</th>
-            <th>Altura Indicada</th>
-          </tr>
-        </thead>
-        <tbody>
-          <tr><td><strong>P</strong></td><td>50 cm</td><td>70 cm</td><td>1,60m – 1,70m</td></tr>
-          <tr><td><strong>M</strong></td><td>52 cm</td><td>72 cm</td><td>1,70m – 1,78m</td></tr>
-          <tr><td><strong>G</strong></td><td>55 cm</td><td>75 cm</td><td>1,78m – 1,85m</td></tr>
-          <tr><td><strong>GG</strong></td><td>58 cm</td><td>78 cm</td><td>1,85m – 1,92m</td></tr>
-          <tr><td><strong>XG</strong></td><td>61 cm</td><td>81 cm</td><td>Acima de 1,92m</td></tr>
-        </tbody>
-      </table>
+      <div id="sizeGuideTabs" style="display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 14px;">
+        <button type="button" class="model-filter-pill active" data-chart="/img/medidas/torcedor.svg">Torcedor</button>
+        <button type="button" class="model-filter-pill" data-chart="/img/medidas/jogador.svg">Jogador</button>
+        <button type="button" class="model-filter-pill" data-chart="/img/medidas/feminino.svg">Feminino</button>
+        <button type="button" class="model-filter-pill" data-chart="/img/medidas/retro.svg">Retrô</button>
+        <button type="button" class="model-filter-pill" data-chart="/img/medidas/nba.svg">NBA</button>
+        <button type="button" class="model-filter-pill" data-chart="/img/medidas/infantil.svg">Infantil</button>
+        <button type="button" class="model-filter-pill" data-chart="/img/medidas/casaco.svg">Casacos</button>
+        <button type="button" class="model-filter-pill" data-chart="/img/medidas/shorts.svg">Shorts</button>
+        <button type="button" class="model-filter-pill" data-chart="/img/medidas/polo.svg">Polo</button>
+        <button type="button" class="model-filter-pill" data-chart="/img/medidas/kit_treino.svg">Kit Treino</button>
+      </div>
+      <div style="border-radius: 12px; overflow: hidden; border: 1px solid var(--border-color); background: #0a0a0a;">
+        <img id="sizeGuideImage" src="/img/medidas/torcedor.svg" alt="Guia Oficial de Medidas Fanatics Imports" style="width: 100%; height: auto; display: block;" />
+      </div>
     </div>
   </div>
 
