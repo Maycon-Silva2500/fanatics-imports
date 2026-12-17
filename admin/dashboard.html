@@ -320,8 +320,13 @@
                     <option value="Shorts">Shorts / Bermuda</option>
                   </select>
                 </div>
-                <div class="filter-field" style="flex: 1; min-width: 140px;">
-                  <label>Tamanhos</label>
+                <div class="filter-field" style="flex: 1; min-width: 185px;">
+                  <div style="display: flex; justify-content: space-between; align-items: center; gap: 6px;">
+                    <label style="margin: 0;">Tamanhos</label>
+                    <button type="button" class="btn-secondary" style="padding: 1px 7px; min-height: 22px; font-size: 0.68rem;" onclick="appendYupooSpecialSizes()">
+                      + 2XL, 3XL, 4XL
+                    </button>
+                  </div>
                   <input type="text" id="yupooSizes" class="form-control" value="P, M, G, GG" />
                 </div>
               </div>
@@ -376,11 +381,12 @@
                 </div>
 
                 <div class="form-group">
-                  <div style="display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 6px;">
+                  <div style="display: flex; justify-content: space-between; align-items: center; gap: 6px; flex-wrap: wrap; margin-bottom: 6px;">
                     <label style="margin: 0;">Tamanhos Disponíveis *</label>
-                    <div style="display: flex; gap: 6px;">
-                      <button type="button" class="btn-secondary" style="padding: 3px 8px; min-height: 26px; font-size: 0.72rem;" onclick="applySizePreset('adult')">Adulto (P–GG)</button>
-                      <button type="button" class="btn-secondary" style="padding: 3px 8px; min-height: 26px; font-size: 0.72rem;" onclick="applySizePreset('kids')">Infantil (16–28)</button>
+                    <div style="display: flex; gap: 5px; flex-wrap: wrap;">
+                      <button type="button" class="btn-secondary" style="padding: 3px 8px; min-height: 26px; font-size: 0.7rem;" onclick="applySizePreset('adult')">P–GG</button>
+                      <button type="button" class="btn-secondary" style="padding: 3px 8px; min-height: 26px; font-size: 0.7rem;" onclick="applySizePreset('plus')">P–4XL (Especiais)</button>
+                      <button type="button" class="btn-secondary" style="padding: 3px 8px; min-height: 26px; font-size: 0.7rem;" onclick="applySizePreset('kids')">Infantil (16–28)</button>
                     </div>
                   </div>
                   <div class="sizes-grid" id="pSizesGroup">
@@ -389,7 +395,10 @@
                     <label class="size-chip-check"><input type="checkbox" value="G" checked /> G</label>
                     <label class="size-chip-check"><input type="checkbox" value="GG" checked /> GG</label>
                     <label class="size-chip-check"><input type="checkbox" value="XG" /> XG</label>
-                    <label class="size-chip-check"><input type="checkbox" value="2XG" /> 2XG</label>
+                    <label class="size-chip-check"><input type="checkbox" value="2XL" /> 2XL</label>
+                    <label class="size-chip-check"><input type="checkbox" value="3XL" /> 3XL</label>
+                    <label class="size-chip-check"><input type="checkbox" value="4XL" /> 4XL</label>
+                    <label class="size-chip-check"><input type="checkbox" value="5XL" /> 5XL</label>
                     <label class="size-chip-check"><input type="checkbox" value="16" /> 16 (2–3a)</label>
                     <label class="size-chip-check"><input type="checkbox" value="18" /> 18 (3–4a)</label>
                     <label class="size-chip-check"><input type="checkbox" value="20" /> 20 (4–5a)</label>
@@ -398,6 +407,7 @@
                     <label class="size-chip-check"><input type="checkbox" value="26" /> 26 (10–11a)</label>
                     <label class="size-chip-check"><input type="checkbox" value="28" /> 28 (12–13a)</label>
                   </div>
+                  <input type="text" id="pExtraSizes" class="form-control" style="width: 100%; margin-top: 8px; font-size: 0.82rem;" placeholder="Outros tamanhos especiais (opcional, ex: 6XL, EGG)" />
                 </div>
 
                 <div class="form-group">
@@ -436,6 +446,9 @@
                   </div>
                   <button type="button" class="btn-secondary" id="bulkPriceProductsBtn" style="display: none; padding: 6px 12px; min-height: 36px; font-size: 0.78rem;" onclick="updateSelectedProductsPrice()">
                     💰 Alterar Preço
+                  </button>
+                  <button type="button" class="btn-secondary" id="bulkSizesProductsBtn" style="display: none; padding: 6px 12px; min-height: 36px; font-size: 0.78rem;" onclick="updateSelectedProductsSizes()">
+                    📏 Tamanhos
                   </button>
                   <button type="button" class="btn-secondary" id="bulkCleanNamesBtn" style="display: none; padding: 6px 12px; min-height: 36px; font-size: 0.78rem;" onclick="cleanSelectedProductsNames()">
                     ✨ Limpar Nomes

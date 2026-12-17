@@ -528,9 +528,16 @@ function editProduct(id) {
   document.getElementById('saveProdSubmitBtn').textContent = 'Atualizar Produto';
   document.getElementById('cancelProdEditBtn').style.display = 'inline-flex';
 
+  const checkboxValues = new Set();
   document.querySelectorAll('#pSizesGroup input[type="checkbox"]').forEach((cb) => {
+    checkboxValues.add(cb.value);
     cb.checked = p.sizes.includes(cb.value);
   });
+  const extraInput = document.getElementById('pExtraSizes');
+  if (extraInput) {
+    const extras = (p.sizes || []).filter((s) => !checkboxValues.has(s));
+    extraInput.value = extras.join(', ');
+  }
 
   renderEditProductGallery(p);
   document.getElementById('adminProductForm')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
@@ -1141,7 +1148,12 @@ document.addEventListener('DOMContentLoaded', async () => {
   document.getElementById('cancelProdEditBtn').addEventListener('click', resetProductForm);
   document.getElementById('adminProductForm').addEventListener('submit', async (e) => {
     e.preventDefault();
-    const selectedSizes = Array.from(document.querySelectorAll('#pSizesGroup input:checked')).map((cb) => cb.value);
+    const checkedSizes = Array.from(document.querySelectorAll('#pSizesGroup input:checked')).map((cb) => cb.value);
+    const extraRaw = (document.getElementById('pExtraSizes')?.value || '')
+      .split(',')
+      .map((s) => s.trim().toUpperCase())
+      .filter(Boolean);
+    const selectedSizes = [...new Set([...checkedSizes, ...extraRaw])];
     if (selectedSizes.length === 0) {
       showAdminToast('Selecione pelo menos um tamanho.');
       return;
@@ -1658,6 +1670,7 @@ function updateBulkDeleteBar() {
   const btn = document.getElementById('bulkDeleteProductsBtn');
   const moveWrap = document.getElementById('bulkMoveCategoryWrap');
   const priceBtn = document.getElementById('bulkPriceProductsBtn');
+  const sizesBtn = document.getElementById('bulkSizesProductsBtn');
   const cleanBtn = document.getElementById('bulkCleanNamesBtn');
   const allCbs = document.querySelectorAll('.product-select-cb');
   const selectAllCb = document.getElementById('selectAllProductsCheckbox');
@@ -1677,6 +1690,10 @@ function updateBulkDeleteBar() {
 
   if (priceBtn) {
     priceBtn.style.display = selectedIds.length > 0 ? 'inline-flex' : 'none';
+  }
+
+  if (sizesBtn) {
+    sizesBtn.style.display = selectedIds.length > 0 ? 'inline-flex' : 'none';
   }
 
   if (cleanBtn) {
@@ -1879,10 +1896,51 @@ async function cleanSelectedProductsNames() {
 function applySizePreset(preset) {
   const kids = ['16', '18', '20', '22', '24', '26', '28'];
   const adult = ['P', 'M', 'G', 'GG'];
-  const target = preset === 'kids' ? kids : adult;
+  const plus = ['P', 'M', 'G', 'GG', 'XG', '2XL', '3XL', '4XL'];
+  const target = preset === 'kids' ? kids : preset === 'plus' ? plus : adult;
   document.querySelectorAll('#pSizesGroup input[type="checkbox"]').forEach((cb) => {
     cb.checked = target.includes(cb.value);
   });
+}
+
+function appendYupooSpecialSizes() {
+  const input = document.getElementById('yupooSizes');
+  if (!input) return;
+  const current = input.value
+    .split(',')
+    .map((s) => s.trim())
+    .filter(Boolean);
+  const merged = [...new Set([...current, 'XG', '2XL', '3XL', '4XL'])];
+  input.value = merged.join(', ');
+}
+
+async function updateSelectedProductsSizes() {
+  const ids = getSelectedProductIds();
+  if (ids.length === 0) return;
+
+  const raw = prompt(
+    `Informe os tamanhos para aplicar nos ${ids.length} produtos selecionados (separados por vírgula):`,
+    'P, M, G, GG, XG, 2XL, 3XL, 4XL'
+  );
+  if (raw === null) return;
+  const trimmed = raw.trim();
+  if (!trimmed) {
+    showAdminToast('Informe pelo menos um tamanho.');
+    return;
+  }
+
+  const res = await apiFetch('/api/products/bulk-sizes', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ ids, sizes: trimmed })
+  });
+  const data = await res.json();
+  if (res.ok) {
+    showAdminToast(data.message || 'Tamanhos atualizados com sucesso!');
+    await loadProductsAndStock();
+  } else {
+    showAdminToast(data.error || 'Erro ao atualizar tamanhos.');
+  }
 }
 
 async function toggleReviewApproval(id, approved) {

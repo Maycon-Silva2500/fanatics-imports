@@ -761,6 +761,36 @@ router.post('/products/bulk-clean-names', verifyAdminToken, async (req, res) => 
   }
 });
 
+// POST /api/products/bulk-sizes — Atualiza tamanhos (ex: P, M, G, GG, 2XL, 3XL, 4XL) em massa (Protegido)
+router.post('/products/bulk-sizes', verifyAdminToken, async (req, res) => {
+  try {
+    const rawIds = Array.isArray(req.body.ids) ? req.body.ids : [];
+    const ids = [...new Set(rawIds.map((v) => parseInt(v, 10)).filter((n) => !isNaN(n) && n > 0))];
+    const parsedSizes = parseSizesInput(req.body.sizes);
+
+    if (ids.length === 0) {
+      return res.status(400).json({ error: 'Selecione pelo menos um produto.' });
+    }
+    if (!parsedSizes || parsedSizes.length === 0) {
+      return res.status(400).json({ error: 'Informe pelo menos um tamanho válido.' });
+    }
+
+    const placeholders = ids.map(() => '?').join(',');
+    await dbRun(
+      `UPDATE products SET sizes = ?, updated_at = CURRENT_TIMESTAMP WHERE id IN (${placeholders})`,
+      [JSON.stringify(parsedSizes), ...ids]
+    );
+
+    res.json({
+      message: `Tamanhos atualizados em ${ids.length} ${ids.length === 1 ? 'produto' : 'produtos'} (${parsedSizes.join(', ')})!`,
+      updatedCount: ids.length
+    });
+  } catch (err) {
+    console.error('[ERRO POST /api/products/bulk-sizes]:', err);
+    res.status(500).json({ error: 'Erro ao atualizar tamanhos em massa.' });
+  }
+});
+
 // GET /api/products/:id/reviews — Lista avaliações aprovadas do produto
 router.get('/products/:id/reviews', async (req, res) => {
   try {
