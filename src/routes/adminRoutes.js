@@ -591,6 +591,10 @@ router.get('/admin/settings', async (req, res) => {
         'ENVIO PARA TODO O BRASIL • PERSONALIZAÇÃO COM NOME E NÚMERO • INSTAGRAM: @FANATICS.IMPORTS_OFC',
       featured_coupon_code: map.featured_coupon_code || 'FANATICS10',
       featured_banner_text: map.featured_banner_text || 'GANHE 10% OFF NA SUA PRIMEIRA COMPRA COM O CUPOM',
+      custom_name_number_price: Number(map.custom_name_number_price || 0),
+      custom_patch_price: Number(map.custom_patch_price ?? 15),
+      combo_2_discount_pct: Number(map.combo_2_discount_pct ?? 5),
+      combo_3_discount_pct: Number(map.combo_3_discount_pct ?? 10),
       mercadopago_configured: Boolean(process.env.MP_ACCESS_TOKEN),
       webhook_base_url: process.env.WEBHOOK_BASE_URL || 'http://localhost:3000'
     });
@@ -613,7 +617,11 @@ router.put('/admin/settings', async (req, res) => {
       shipping_sedex_cost,
       top_announcement,
       featured_coupon_code,
-      featured_banner_text
+      featured_banner_text,
+      custom_name_number_price,
+      custom_patch_price,
+      combo_2_discount_pct,
+      combo_3_discount_pct
     } = req.body;
 
     const updates = [
@@ -632,6 +640,18 @@ router.put('/admin/settings', async (req, res) => {
     }
     if (featured_banner_text !== undefined) {
       updates.push(['featured_banner_text', String(featured_banner_text).trim()]);
+    }
+    if (custom_name_number_price !== undefined) {
+      updates.push(['custom_name_number_price', String(Math.max(0, Number(custom_name_number_price) || 0))]);
+    }
+    if (custom_patch_price !== undefined) {
+      updates.push(['custom_patch_price', String(Math.max(0, Number(custom_patch_price) || 0))]);
+    }
+    if (combo_2_discount_pct !== undefined) {
+      updates.push(['combo_2_discount_pct', String(Math.min(50, Math.max(0, Number(combo_2_discount_pct) || 0)))]);
+    }
+    if (combo_3_discount_pct !== undefined) {
+      updates.push(['combo_3_discount_pct', String(Math.min(50, Math.max(0, Number(combo_3_discount_pct) || 0)))]);
     }
 
     if (free_shipping_threshold !== undefined && !isNaN(Number(free_shipping_threshold))) {
@@ -759,6 +779,52 @@ router.delete('/admin/coupons/:id', async (req, res) => {
     res.json({ message: 'Cupom excluído com sucesso!' });
   } catch (err) {
     res.status(500).json({ error: 'Erro ao excluir cupom.' });
+  }
+});
+
+// ============================================================================
+// 11. MODERAÇÃO DE AVALIAÇÕES DE CLIENTES POR PRODUTO
+// ============================================================================
+router.get('/admin/reviews', async (req, res) => {
+  try {
+    const rows = await dbAll(`
+      SELECT
+        r.id,
+        r.product_id as productId,
+        p.name as productName,
+        r.customer_name as customerName,
+        r.customer_city as customerCity,
+        r.rating,
+        r.comment,
+        r.approved,
+        r.created_at as createdAt
+      FROM product_reviews r
+      LEFT JOIN products p ON p.id = r.product_id
+      ORDER BY r.approved ASC, r.id DESC
+    `);
+    res.json(rows);
+  } catch (err) {
+    console.error('[ERRO GET /api/admin/reviews]:', err);
+    res.status(500).json({ error: 'Erro ao listar avaliações.' });
+  }
+});
+
+router.patch('/admin/reviews/:id', async (req, res) => {
+  try {
+    const approved = req.body.approved ? 1 : 0;
+    await dbRun(`UPDATE product_reviews SET approved = ? WHERE id = ?`, [approved, req.params.id]);
+    res.json({ message: approved ? 'Avaliação aprovada e publicada na loja!' : 'Avaliação ocultada.' });
+  } catch (err) {
+    res.status(500).json({ error: 'Erro ao atualizar avaliação.' });
+  }
+});
+
+router.delete('/admin/reviews/:id', async (req, res) => {
+  try {
+    await dbRun(`DELETE FROM product_reviews WHERE id = ?`, [req.params.id]);
+    res.json({ message: 'Avaliação excluída!' });
+  } catch (err) {
+    res.status(500).json({ error: 'Erro ao excluir avaliação.' });
   }
 });
 

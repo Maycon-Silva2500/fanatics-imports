@@ -344,10 +344,91 @@ function openOrderDetail(orderId) {
       <button type="button" class="btn-primary" style="width: 100%;" onclick="saveModalPaymentStatus(${Number(o.id)})">
         Salvar Pagamento e Rastreio
       </button>
+      <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 8px;">
+        <button type="button" class="btn-secondary" style="width: 100%; font-size: 0.8rem;" onclick="printOrderShippingLabel(${Number(o.id)})">
+          🖨️ Imprimir Etiqueta
+        </button>
+        <button type="button" class="btn-secondary" style="width: 100%; font-size: 0.8rem; border-color: #25d366; color: #25d366;" onclick="sendOrderTrackingWhatsApp(${Number(o.id)})">
+          📲 WhatsApp Rastreio
+        </button>
+      </div>
     </div>
   `;
 
   document.getElementById('orderDetailModal').classList.add('open');
+}
+
+function sendOrderTrackingWhatsApp(orderId) {
+  const o = cachedOrders.find((item) => item.id === orderId);
+  if (!o) return;
+  let phone = String(o.customer.phone || '').replace(/\D/g, '');
+  if (phone.length === 10 || phone.length === 11) phone = `55${phone}`;
+  const tracking = (document.getElementById('modalTrackingCodeInput')?.value || o.trackingCode || '').trim().toUpperCase();
+  const trackLine = tracking ? `\n📦 Código de Rastreio: *${tracking}*` : '';
+  const msg = encodeURIComponent(
+    `Olá, ${o.customer.name}! 👋\nAqui é da *Fanatics Imports*.\n\nSeu pedido *${o.code}* está com status: *${o.orderStatus}*.${trackLine}\n\nAcompanhe em tempo real no nosso site:\n${window.location.origin}/rastreio.html`
+  );
+  window.open(`https://wa.me/${phone}?text=${msg}`, '_blank', 'noopener,noreferrer');
+}
+
+function printOrderShippingLabel(orderId) {
+  const o = cachedOrders.find((item) => item.id === orderId);
+  if (!o) return;
+  const itemsText = o.items
+    .map((i) => `${i.quantity}x ${i.name} (Tam: ${i.size}${i.customized ? ` | ${i.customName} ${i.customNumber}` : ''})`)
+    .join('<br/>');
+  const win = window.open('', '_blank', 'width=620,height=780');
+  if (!win) return;
+  win.document.write(`
+    <!DOCTYPE html>
+    <html lang="pt-BR">
+    <head>
+      <meta charset="UTF-8" />
+      <title>Etiqueta ${escHtml(o.code)} — Fanatics Imports</title>
+      <style>
+        body { font-family: Arial, sans-serif; padding: 20px; color: #000; }
+        .label-box { border: 2px solid #000; border-radius: 8px; padding: 18px; max-width: 480px; margin: 0 auto; }
+        .top { display: flex; justify-content: space-between; align-items: center; border-bottom: 2px solid #000; padding-bottom: 10px; margin-bottom: 14px; }
+        .brand { font-size: 18px; font-weight: 900; }
+        .code { font-size: 16px; font-weight: 800; background: #000; color: #fff; padding: 4px 10px; border-radius: 4px; }
+        .sec-title { font-size: 11px; font-weight: 800; letter-spacing: 1px; text-transform: uppercase; color: #444; margin-bottom: 4px; }
+        .dest { font-size: 15px; line-height: 1.45; margin-bottom: 14px; }
+        .cep { font-size: 20px; font-weight: 900; letter-spacing: 1px; margin-top: 6px; }
+        .items { border-top: 1px dashed #666; padding-top: 10px; font-size: 12px; line-height: 1.5; margin-bottom: 14px; }
+        .rem { border-top: 2px solid #000; padding-top: 10px; font-size: 12px; }
+        @media print { .no-print { display: none; } }
+      </style>
+    </head>
+    <body>
+      <div class="label-box">
+        <div class="top">
+          <div class="brand">FANATICS IMPORTS</div>
+          <div class="code">${escHtml(o.code)}</div>
+        </div>
+        <div class="sec-title">DESTINATÁRIO</div>
+        <div class="dest">
+          <strong>${escHtml(o.customer.name)}</strong><br/>
+          ${escHtml(o.address.street)}, ${escHtml(o.address.number)} ${o.address.complement ? `- ${escHtml(o.address.complement)}` : ''}<br/>
+          ${escHtml(o.address.neighborhood)} — ${escHtml(o.address.city)}/${escHtml(o.address.state)}<br/>
+          Tel: ${escHtml(o.customer.phone)}
+          <div class="cep">CEP: ${escHtml(o.address.zip)}</div>
+        </div>
+        <div class="items">
+          <div class="sec-title">CONTEÚDO (${escHtml(o.shippingMethod || 'PAC')})</div>
+          ${itemsText}
+        </div>
+        <div class="rem">
+          <strong>REMETENTE:</strong> Fanatics Imports (@Fanatics.imports_ofc)<br/>
+          Pedido gerado pelo painel oficial.
+        </div>
+      </div>
+      <div class="no-print" style="text-align:center; margin-top:16px;">
+        <button onclick="window.print()" style="padding:10px 22px; font-size:14px; font-weight:700; cursor:pointer;">🖨️ Imprimir Agora</button>
+      </div>
+    </body>
+    </html>
+  `);
+  win.document.close();
 }
 
 async function saveModalPaymentStatus(orderId) {
@@ -772,11 +853,12 @@ function exportReportToCSV() {
 // 9. CONFIGURAÇÕES, FRETE, CUPONS, WHATSAPP LOGS & BACKUPS
 // ============================================================================
 async function loadSettingsAndBackups() {
-  const [cfgRes, dbRes, cpRes, waRes] = await Promise.all([
+  const [cfgRes, dbRes, cpRes, waRes, revRes] = await Promise.all([
     apiFetch('/api/admin/settings'),
     apiFetch('/api/admin/database/stats'),
     apiFetch('/api/admin/coupons'),
-    apiFetch('/api/admin/whatsapp/logs')
+    apiFetch('/api/admin/whatsapp/logs'),
+    apiFetch('/api/admin/reviews')
   ]);
 
   if (cfgRes.ok) {
@@ -792,12 +874,52 @@ async function loadSettingsAndBackups() {
     document.getElementById('cfgFreeShipping').value = cfg.free_shipping_threshold ?? 299.9;
     document.getElementById('cfgPacCost').value = cfg.shipping_pac_cost ?? 19.9;
     document.getElementById('cfgSedexCost').value = cfg.shipping_sedex_cost ?? 34.9;
+    const customNameEl = document.getElementById('cfgCustomNamePrice');
+    if (customNameEl) customNameEl.value = cfg.custom_name_number_price ?? 0;
+    const customPatchEl = document.getElementById('cfgCustomPatchPrice');
+    if (customPatchEl) customPatchEl.value = cfg.custom_patch_price ?? 15;
+    const combo2El = document.getElementById('cfgCombo2Pct');
+    if (combo2El) combo2El.value = cfg.combo_2_discount_pct ?? 5;
+    const combo3El = document.getElementById('cfgCombo3Pct');
+    if (combo3El) combo3El.value = cfg.combo_3_discount_pct ?? 10;
     document.getElementById('cfgWhatsappEnabled').checked = cfg.whatsapp_enabled;
     document.getElementById('cfgWhatsappPhoneId').value = cfg.whatsapp_phone_number_id;
     document.getElementById('cfgWhatsappDest').value = cfg.whatsapp_destination_number;
     document.getElementById('cfgTokenStatus').textContent = cfg.whatsapp_api_token_configured
       ? 'Status: Token WhatsApp Cloud API configurado no servidor.'
       : 'Status: Modo Log Local ativo (todas as notificações são registradas na tabela abaixo).';
+  }
+
+  if (revRes && revRes.ok) {
+    const reviews = await revRes.json();
+    const revBody = document.getElementById('adminReviewsTableBody');
+    if (revBody) {
+      revBody.innerHTML =
+        reviews.length === 0
+          ? `<tr><td colspan="4" style="text-align:center; color:var(--text-sub); padding:16px;">Nenhuma avaliação recebida ainda.</td></tr>`
+          : reviews
+              .map(
+                (r) => `
+              <tr>
+                <td>
+                  <strong>${escHtml(r.productName || `#${r.productId}`)}</strong><br/>
+                  <span style="font-size:0.74rem; color:var(--text-sub);">${escHtml(r.customerName)}${r.customerCity ? ` (${escHtml(r.customerCity)})` : ''}</span>
+                </td>
+                <td style="color:#facc15; white-space:nowrap;">${'★'.repeat(Number(r.rating || 5))}</td>
+                <td style="font-size:0.78rem; max-width:220px;">${escHtml(r.comment)}</td>
+                <td style="display:flex; gap:5px; flex-wrap:wrap;">
+                  <button type="button" class="${r.approved ? 'btn-secondary' : 'btn-primary'}" style="padding:4px 8px; min-height:30px; font-size:0.72rem;" onclick="toggleReviewApproval(${Number(r.id)}, ${r.approved ? 'false' : 'true'})">
+                    ${r.approved ? 'Ocultar' : '✓ Aprovar'}
+                  </button>
+                  <button type="button" class="btn-danger-sm" style="padding:4px 8px; min-height:30px; font-size:0.72rem;" onclick="deleteReview(${Number(r.id)})">
+                    Excluir
+                  </button>
+                </td>
+              </tr>
+            `
+              )
+              .join('');
+    }
   }
 
   if (dbRes.ok) {
@@ -1092,6 +1214,10 @@ document.addEventListener('DOMContentLoaded', async () => {
       free_shipping_threshold: document.getElementById('cfgFreeShipping').value,
       shipping_pac_cost: document.getElementById('cfgPacCost').value,
       shipping_sedex_cost: document.getElementById('cfgSedexCost').value,
+      custom_name_number_price: document.getElementById('cfgCustomNamePrice')?.value || 0,
+      custom_patch_price: document.getElementById('cfgCustomPatchPrice')?.value || 15,
+      combo_2_discount_pct: document.getElementById('cfgCombo2Pct')?.value || 5,
+      combo_3_discount_pct: document.getElementById('cfgCombo3Pct')?.value || 10,
       whatsapp_enabled: document.getElementById('cfgWhatsappEnabled').checked,
       whatsapp_api_token: document.getElementById('cfgWhatsappToken').value,
       whatsapp_phone_number_id: document.getElementById('cfgWhatsappPhoneId').value,
@@ -1757,6 +1883,33 @@ function applySizePreset(preset) {
   document.querySelectorAll('#pSizesGroup input[type="checkbox"]').forEach((cb) => {
     cb.checked = target.includes(cb.value);
   });
+}
+
+async function toggleReviewApproval(id, approved) {
+  const res = await apiFetch(`/api/admin/reviews/${id}`, {
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ approved })
+  });
+  const data = await res.json();
+  if (res.ok) {
+    showAdminToast(data.message || 'Avaliação atualizada!');
+    await loadSettingsAndBackups();
+  } else {
+    showAdminToast(data.error || 'Erro ao atualizar avaliação.');
+  }
+}
+
+async function deleteReview(id) {
+  if (!confirm('Deseja excluir esta avaliação permanentemente?')) return;
+  const res = await apiFetch(`/api/admin/reviews/${id}`, { method: 'DELETE' });
+  const data = await res.json();
+  if (res.ok) {
+    showAdminToast(data.message || 'Avaliação excluída!');
+    await loadSettingsAndBackups();
+  } else {
+    showAdminToast(data.error || 'Erro ao excluir avaliação.');
+  }
 }
 
 document.addEventListener('DOMContentLoaded', () => {

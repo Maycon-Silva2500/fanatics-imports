@@ -374,6 +374,16 @@ async function initPostgresSchema() {
       mime_type TEXT NOT NULL,
       data_base64 TEXT NOT NULL,
       created_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP
+    )`,
+    `CREATE TABLE IF NOT EXISTS product_reviews (
+      id SERIAL PRIMARY KEY,
+      product_id INTEGER NOT NULL REFERENCES products(id) ON DELETE CASCADE,
+      customer_name TEXT NOT NULL,
+      customer_city TEXT,
+      rating INTEGER NOT NULL,
+      comment TEXT NOT NULL,
+      approved INTEGER DEFAULT 0,
+      created_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP
     )`
   ];
 
@@ -393,7 +403,8 @@ async function initPostgresSchema() {
     'whatsapp_logs',
     'settings',
     'coupons',
-    'media_files'
+    'media_files',
+    'product_reviews'
   ];
   for (const tbl of tables) {
     await pgPool.query(`ALTER TABLE ${tbl} ENABLE ROW LEVEL SECURITY`);
@@ -409,6 +420,7 @@ async function initPostgresSchema() {
   await pgPool.query(`CREATE INDEX IF NOT EXISTS idx_payments_order ON payments(order_id)`);
   await pgPool.query(`CREATE INDEX IF NOT EXISTS idx_payments_external ON payments(external_id)`);
   await pgPool.query(`CREATE INDEX IF NOT EXISTS idx_coupons_code ON coupons(code)`);
+  await pgPool.query(`CREATE INDEX IF NOT EXISTS idx_reviews_product ON product_reviews(product_id)`);
 }
 
 async function initSqliteSchema() {
@@ -583,6 +595,20 @@ async function initSqliteSchema() {
     )
   `);
 
+  await dbRun(`
+    CREATE TABLE IF NOT EXISTS product_reviews (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      product_id INTEGER NOT NULL,
+      customer_name TEXT NOT NULL,
+      customer_city TEXT,
+      rating INTEGER NOT NULL,
+      comment TEXT NOT NULL,
+      approved INTEGER DEFAULT 0,
+      created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+      FOREIGN KEY (product_id) REFERENCES products(id) ON DELETE CASCADE
+    )
+  `);
+
   const orderCols = await dbAll(`PRAGMA table_info(orders)`);
   const existingOrderColNames = new Set(orderCols.map((c) => c.name));
   const extraOrderColumns = [
@@ -605,6 +631,7 @@ async function initSqliteSchema() {
   await dbRun(`CREATE INDEX IF NOT EXISTS idx_payments_order ON payments(order_id)`);
   await dbRun(`CREATE INDEX IF NOT EXISTS idx_payments_external ON payments(external_id)`);
   await dbRun(`CREATE INDEX IF NOT EXISTS idx_coupons_code ON coupons(code)`);
+  await dbRun(`CREATE INDEX IF NOT EXISTS idx_reviews_product ON product_reviews(product_id)`);
 }
 
 async function initDatabase() {
@@ -641,7 +668,11 @@ async function initDatabase() {
     ['shipping_sedex_cost', '34.90'],
     ['top_announcement', 'ENVIO PARA TODO O BRASIL • PERSONALIZAÇÃO COM NOME E NÚMERO • INSTAGRAM: @FANATICS.IMPORTS_OFC'],
     ['featured_coupon_code', 'FANATICS10'],
-    ['featured_banner_text', 'GANHE 10% OFF NA SUA PRIMEIRA COMPRA COM O CUPOM']
+    ['featured_banner_text', 'GANHE 10% OFF NA SUA PRIMEIRA COMPRA COM O CUPOM'],
+    ['custom_name_number_price', '0'],
+    ['custom_patch_price', '15'],
+    ['combo_2_discount_pct', '5'],
+    ['combo_3_discount_pct', '10']
   ];
 
   for (const [k, v] of defaultSettings) {

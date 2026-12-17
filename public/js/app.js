@@ -199,12 +199,53 @@ function bindModelFilterButtons() {
   });
 }
 
+function renderHighlightsCarousel() {
+  const section = document.getElementById('highlightsSection');
+  const track = document.getElementById('highlightsTrack');
+  if (!section || !track) return;
+
+  const availableList = allProducts.filter((p) => p.available && p.stock > 0);
+  if (availableList.length < 3) {
+    section.style.display = 'none';
+    return;
+  }
+
+  // Prioriza produtos em oferta e mais recentes
+  const sorted = [...availableList].sort((a, b) => {
+    const aPromo = a.promoPrice && Number(a.promoPrice) < Number(a.price) ? 1 : 0;
+    const bPromo = b.promoPrice && Number(b.promoPrice) < Number(b.price) ? 1 : 0;
+    if (bPromo !== aPromo) return bPromo - aPromo;
+    return Number(b.id) - Number(a.id);
+  });
+
+  const picks = sorted.slice(0, 10);
+  section.style.display = 'block';
+  track.innerHTML = picks
+    .map((p) => {
+      const hasPromo = p.promoPrice && Number(p.promoPrice) < Number(p.price);
+      const finalPrice = hasPromo ? Number(p.promoPrice) : Number(p.price);
+      const pct = hasPromo ? Math.max(1, Math.round(((p.price - p.promoPrice) / p.price) * 100)) : 0;
+      return `
+        <button type="button" class="highlight-card" onclick="openProductModal(${Number(p.id)})">
+          <img src="${esc(p.image)}" alt="${esc(p.name)}" loading="lazy" />
+          <span class="highlight-badge">${hasPromo ? `-${pct}% OFF` : 'NOVO'}</span>
+          <div class="highlight-body">
+            <div class="highlight-title">${esc(p.name)}</div>
+            <div class="highlight-price">${formatCurrency(finalPrice)}</div>
+          </div>
+        </button>
+      `;
+    })
+    .join('');
+}
+
 async function loadProducts() {
   const countEl = document.getElementById('productsCount');
   try {
     const response = await fetch('/api/products');
     if (!response.ok) throw new Error('Falha ao buscar produtos');
     allProducts = await response.json();
+    renderHighlightsCarousel();
     renderProducts();
 
     // Abre automaticamente o produto se o link tiver ?produto=ID
@@ -571,11 +612,18 @@ function openProductModal(productId) {
 
       ${
         product.customizable
-          ? `
+          ? (() => {
+              const nameNumExtra =
+                typeof storeShippingCfg !== 'undefined' ? Number(storeShippingCfg.customNameNumberPrice || 0) : 0;
+              const patchExtra =
+                typeof storeShippingCfg !== 'undefined' ? Number(storeShippingCfg.customPatchPrice ?? 15) : 15;
+              const nameNumTag = nameNumExtra > 0 ? ` (+${formatCurrency(nameNumExtra)})` : ' (Grátis)';
+              const patchTag = patchExtra > 0 ? ` (+${formatCurrency(patchExtra)})` : ' (Grátis)';
+              return `
           <div class="custom-box">
             <label class="custom-toggle">
               <input type="checkbox" id="enableCustomCheckbox" onchange="toggleCustomFields(this.checked)" />
-              Personalizar camisa com Nome e Número
+              Personalizar com Nome e Número <strong style="color: var(--green-primary);">${nameNumTag}</strong>
             </label>
             <div class="custom-fields" id="customFieldsContainer">
               <div>
@@ -587,13 +635,28 @@ function openProductModal(productId) {
                 <input type="text" id="customNumberInput" class="form-control" maxlength="2" placeholder="Ex: 10" />
               </div>
             </div>
+            <div style="margin-top: 10px;">
+              <label for="customPatchSelect" style="font-size: 0.76rem; color: var(--text-secondary); display: block; margin-bottom: 4px;">
+                Patch Oficial na Manga <strong style="color: var(--green-primary);">${patchTag}</strong>
+              </label>
+              <select id="customPatchSelect" class="form-control" style="padding: 8px 10px; font-size: 0.84rem;" onchange="updateModalDynamicPrice()">
+                <option value="Nenhum">Sem Patch</option>
+                <option value="Brasileirão">Patch Brasileirão</option>
+                <option value="Libertadores">Patch Libertadores</option>
+                <option value="Champions League">Patch Champions League</option>
+                <option value="Premier League">Patch Premier League</option>
+                <option value="Copa do Mundo">Patch Copa do Mundo</option>
+                <option value="Mundial de Clubes">Patch Mundial de Clubes</option>
+              </select>
+            </div>
           </div>
-        `
+        `;
+            })()
           : ''
       }
 
-      <button type="button" class="btn-primary" style="width: 100%;" onclick="confirmAddToCart()">
-        Adicionar ao Carrinho
+      <button type="button" class="btn-primary" style="width: 100%;" id="modalAddToCartBtn" onclick="confirmAddToCart()">
+        Adicionar ao Carrinho — ${formatCurrency(finalPrice)}
       </button>
 
       <button type="button" class="btn-whatsapp-buy" onclick="orderProductWhatsApp()">
@@ -609,12 +672,116 @@ function openProductModal(productId) {
         </button>
       </div>
     </div>
+
+    <div class="modal-reviews-section" id="modalProductReviewsBox">
+      <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 6px;">
+        <h4 style="font-family: 'Rajdhani', sans-serif; font-size: 1.05rem; color: var(--green-primary); margin: 0;">
+          ★ AVALIAÇÕES DESTA PEÇA
+        </h4>
+        <span id="modalReviewsSummary" style="font-size: 0.78rem; color: var(--text-secondary);">Carregando avaliações...</span>
+      </div>
+      <div class="modal-reviews-list" id="modalReviewsList"></div>
+      <form class="modal-review-form" onsubmit="submitProductReview(event, ${Number(product.id)})">
+        <strong style="font-size: 0.8rem; color: var(--text-primary);">Comprou esta peça? Deixe sua avaliação:</strong>
+        <div style="display: grid; grid-template-columns: 1fr 1fr 110px; gap: 6px;">
+          <input type="text" id="revNameInput" class="form-control" placeholder="Seu nome *" required style="padding: 7px 10px; font-size: 0.82rem;" />
+          <input type="text" id="revCityInput" class="form-control" placeholder="Cidade/UF (opcional)" style="padding: 7px 10px; font-size: 0.82rem;" />
+          <select id="revRatingSelect" class="form-control" style="padding: 7px 8px; font-size: 0.82rem;">
+            <option value="5">★★★★★ 5</option>
+            <option value="4">★★★★☆ 4</option>
+            <option value="3">★★★☆☆ 3</option>
+            <option value="2">★★☆☆☆ 2</option>
+            <option value="1">★☆☆☆☆ 1</option>
+          </select>
+        </div>
+        <textarea id="revCommentInput" class="form-control" rows="2" placeholder="Conte o que achou do tecido, tamanho e entrega..." required style="padding: 7px 10px; font-size: 0.82rem;"></textarea>
+        <button type="submit" class="btn-outline" style="padding: 7px 14px; font-size: 0.8rem; align-self: flex-start;">Enviar Avaliação</button>
+      </form>
+    </div>
+
     ${relatedHtml}
   `;
 
   document.getElementById('productModal').classList.add('open');
   const modalBox = document.querySelector('#productModal .modal-content');
   if (modalBox) modalBox.scrollTop = 0;
+  loadProductReviews(product.id);
+}
+
+function getModalComputedPrice() {
+  if (!selectedModalProduct) return 0;
+  let price = getEffectivePrice(selectedModalProduct);
+  const customChecked = document.getElementById('enableCustomCheckbox')?.checked;
+  const patchVal = document.getElementById('customPatchSelect')?.value || 'Nenhum';
+  if (customChecked && typeof storeShippingCfg !== 'undefined') {
+    price += Number(storeShippingCfg.customNameNumberPrice || 0);
+  }
+  if (patchVal && patchVal !== 'Nenhum' && typeof storeShippingCfg !== 'undefined') {
+    price += Number(storeShippingCfg.customPatchPrice ?? 15);
+  }
+  return Number(price.toFixed(2));
+}
+
+function updateModalDynamicPrice() {
+  const btn = document.getElementById('modalAddToCartBtn');
+  if (btn && selectedModalProduct) {
+    btn.textContent = `Adicionar ao Carrinho — ${formatCurrency(getModalComputedPrice())}`;
+  }
+}
+
+async function loadProductReviews(productId) {
+  const listEl = document.getElementById('modalReviewsList');
+  const summaryEl = document.getElementById('modalReviewsSummary');
+  if (!listEl || !summaryEl) return;
+  try {
+    const res = await fetch(`/api/products/${productId}/reviews`);
+    if (!res.ok) return;
+    const data = await res.json();
+    if (data.count === 0) {
+      summaryEl.textContent = 'Seja o primeiro a avaliar';
+      listEl.innerHTML = `<p style="font-size: 0.8rem; color: var(--text-muted);">Ainda não há avaliações aprovadas para este modelo.</p>`;
+      return;
+    }
+    summaryEl.innerHTML = `<strong style="color:#facc15;">★ ${data.average}</strong> (${data.count} ${data.count === 1 ? 'avaliação' : 'avaliações'})`;
+    listEl.innerHTML = data.reviews
+      .map(
+        (r) => `
+        <div class="modal-review-item">
+          <div class="modal-review-head">
+            <strong>${esc(r.customerName)}${r.customerCity ? ` — ${esc(r.customerCity)}` : ''}</strong>
+            <span style="color:#facc15; letter-spacing:1px;">${'★'.repeat(Number(r.rating || 5))}${'☆'.repeat(5 - Number(r.rating || 5))}</span>
+          </div>
+          <p style="color: var(--text-secondary); margin: 0;">${esc(r.comment)}</p>
+        </div>
+      `
+      )
+      .join('');
+  } catch {}
+}
+
+async function submitProductReview(e, productId) {
+  e.preventDefault();
+  const customerName = (document.getElementById('revNameInput')?.value || '').trim();
+  const customerCity = (document.getElementById('revCityInput')?.value || '').trim();
+  const rating = parseInt(document.getElementById('revRatingSelect')?.value || '5', 10);
+  const comment = (document.getElementById('revCommentInput')?.value || '').trim();
+
+  try {
+    const res = await fetch(`/api/products/${productId}/reviews`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ customerName, customerCity, rating, comment })
+    });
+    const data = await res.json();
+    if (res.ok) {
+      showToast(data.message || 'Avaliação enviada para aprovação!');
+      e.target.reset();
+    } else {
+      showToast(data.error || 'Erro ao enviar avaliação.', true);
+    }
+  } catch {
+    showToast('Erro de conexão ao enviar avaliação.', true);
+  }
 }
 
 function openImageZoom() {
@@ -640,9 +807,12 @@ function orderProductWhatsApp() {
   const customEnabled = document.getElementById('enableCustomCheckbox')?.checked;
   const customName = customEnabled ? (document.getElementById('customNameInput')?.value || '').trim().toUpperCase() : '';
   const customNumber = customEnabled ? (document.getElementById('customNumberInput')?.value || '').trim() : '';
-  const price = formatCurrency(getEffectivePrice(selectedModalProduct));
-  const customLine =
-    customName || customNumber ? `\nPersonalização: ${customName || '-'} #${customNumber || '-'}` : '';
+  const customPatch = document.getElementById('customPatchSelect')?.value || 'Nenhum';
+  const price = formatCurrency(getModalComputedPrice());
+  const customParts = [];
+  if (customName || customNumber) customParts.push(`${customName || '-'} #${customNumber || '-'}`);
+  if (customPatch && customPatch !== 'Nenhum') customParts.push(`Patch ${customPatch}`);
+  const customLine = customParts.length > 0 ? `\nPersonalização: ${customParts.join(' • ')}` : '';
   const msg = encodeURIComponent(
     `Olá! Quero pedir essa peça na Fanatics Imports:\n• Produto: ${selectedModalProduct.name}\n• Tamanho: ${size}${customLine}\n• Valor: ${price}\n• Link: ${window.location.origin}/?produto=${selectedModalProduct.id}`
   );
@@ -660,6 +830,7 @@ function toggleCustomFields(checked) {
   if (container) {
     container.classList.toggle('visible', checked);
   }
+  updateModalDynamicPrice();
 }
 
 function confirmAddToCart() {
@@ -672,6 +843,7 @@ function confirmAddToCart() {
   let customName = '';
   let customNumber = '';
   const customCheckbox = document.getElementById('enableCustomCheckbox');
+  const customPatch = document.getElementById('customPatchSelect')?.value || 'Nenhum';
 
   if (customCheckbox && customCheckbox.checked) {
     customName = (document.getElementById('customNameInput')?.value || '').trim().toUpperCase();
@@ -683,9 +855,7 @@ function confirmAddToCart() {
     }
   }
 
-  const hasPromo =
-    selectedModalProduct.promoPrice && Number(selectedModalProduct.promoPrice) < Number(selectedModalProduct.price);
-  const finalPrice = hasPromo ? selectedModalProduct.promoPrice : selectedModalProduct.price;
+  const finalPrice = getModalComputedPrice();
 
   addToCart({
     id: selectedModalProduct.id,
@@ -695,7 +865,8 @@ function confirmAddToCart() {
     image: selectedModalProduct.image,
     size: selectedModalSize,
     customName,
-    customNumber
+    customNumber,
+    customPatch
   });
 
   document.getElementById('productModal').classList.remove('open');

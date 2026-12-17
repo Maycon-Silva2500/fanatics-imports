@@ -761,4 +761,62 @@ router.post('/products/bulk-clean-names', verifyAdminToken, async (req, res) => 
   }
 });
 
+// GET /api/products/:id/reviews — Lista avaliações aprovadas do produto
+router.get('/products/:id/reviews', async (req, res) => {
+  try {
+    const productId = parseInt(req.params.id, 10);
+    if (!productId) return res.status(400).json({ error: 'Produto inválido.' });
+
+    const reviews = await dbAll(
+      `SELECT id, customer_name as customerName, customer_city as customerCity, rating, comment, created_at as createdAt
+       FROM product_reviews
+       WHERE product_id = ? AND approved = 1
+       ORDER BY id DESC`,
+      [productId]
+    );
+
+    const count = reviews.length;
+    const avg = count > 0 ? Number((reviews.reduce((sum, r) => sum + Number(r.rating || 5), 0) / count).toFixed(1)) : 0;
+
+    res.json({ count, average: avg, reviews });
+  } catch (err) {
+    console.error('[ERRO GET /api/products/:id/reviews]:', err);
+    res.status(500).json({ error: 'Erro ao carregar avaliações.' });
+  }
+});
+
+// POST /api/products/:id/reviews — Envia avaliação do cliente (vai para moderação no admin)
+router.post('/products/:id/reviews', async (req, res) => {
+  try {
+    const productId = parseInt(req.params.id, 10);
+    const product = await dbGet(`SELECT id FROM products WHERE id = ?`, [productId]);
+    if (!product) return res.status(404).json({ error: 'Produto não encontrado.' });
+
+    const customerName = String(req.body.customerName || '').trim().slice(0, 60);
+    const customerCity = String(req.body.customerCity || '').trim().slice(0, 50);
+    const rating = Math.min(5, Math.max(1, parseInt(req.body.rating, 10) || 5));
+    const comment = String(req.body.comment || '').trim().slice(0, 500);
+
+    if (customerName.length < 2) {
+      return res.status(400).json({ error: 'Informe seu nome para avaliar.' });
+    }
+    if (comment.length < 5) {
+      return res.status(400).json({ error: 'Escreva um breve comentário sobre a peça.' });
+    }
+
+    await dbRun(
+      `INSERT INTO product_reviews (product_id, customer_name, customer_city, rating, comment, approved)
+       VALUES (?, ?, ?, ?, ?, 0)`,
+      [productId, customerName, customerCity, rating, comment]
+    );
+
+    res.status(201).json({
+      message: 'Avaliação enviada! Ela será publicada assim que for aprovada pela loja.'
+    });
+  } catch (err) {
+    console.error('[ERRO POST /api/products/:id/reviews]:', err);
+    res.status(500).json({ error: 'Erro ao enviar avaliação.' });
+  }
+});
+
 module.exports = router;

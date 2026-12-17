@@ -8,7 +8,11 @@ const CART_STORAGE_KEY = 'fanatics_imports_cart_v1';
 let storeShippingCfg = {
   freeShippingThreshold: 299.9,
   pacCost: 19.9,
-  sedexCost: 34.9
+  sedexCost: 34.9,
+  customNameNumberPrice: 0,
+  customPatchPrice: 15,
+  combo2DiscountPct: 5,
+  combo3DiscountPct: 10
 };
 let appliedCoupon = null;
 let paymentPollingTimer = null;
@@ -40,11 +44,12 @@ function showToast(message, isError = false) {
   }, 3500);
 }
 
-function formatCustomLabel(name, number) {
+function formatCustomLabel(name, number, patch) {
   const parts = [];
   if (name) parts.push(escHtml(name));
   if (number) parts.push(`#${escHtml(number)}`);
-  return parts.join(' ');
+  if (patch && patch !== 'Nenhum') parts.push(`Patch: ${escHtml(patch)}`);
+  return parts.join(' • ');
 }
 
 function formatShippingLine(method, cost) {
@@ -89,7 +94,8 @@ function saveCart(cart) {
 
 function addToCart(item) {
   const cart = getCart();
-  const itemKey = `${item.id}_${item.size}_${item.customName || ''}_${item.customNumber || ''}`;
+  const patchVal = item.customPatch && item.customPatch !== 'Nenhum' ? item.customPatch : '';
+  const itemKey = `${item.id}_${item.size}_${item.customName || ''}_${item.customNumber || ''}_${patchVal}`;
   const existingIndex = cart.findIndex((c) => c.key === itemKey);
 
   if (existingIndex > -1) {
@@ -103,9 +109,10 @@ function addToCart(item) {
       price: Number(item.price),
       image: item.image,
       size: item.size,
-      customized: Boolean(item.customName || item.customNumber),
+      customized: Boolean(item.customName || item.customNumber || patchVal),
       customName: item.customName || '',
       customNumber: item.customNumber || '',
+      customPatch: patchVal,
       quantity: 1
     });
   }
@@ -142,15 +149,29 @@ function getSelectedShippingMethod() {
 }
 
 function computeCheckoutNumbers() {
-  const subtotal = getCartTotal();
-  let discount = 0;
-  if (appliedCoupon && subtotal > 0) {
+  const cart = getCart();
+  const subtotal = getCartTotal(cart);
+  const totalUnits = cart.reduce((sum, it) => sum + Number(it.quantity || 1), 0);
+
+  let comboPct = 0;
+  if (totalUnits >= 3 && Number(storeShippingCfg.combo3DiscountPct || 0) > 0) {
+    comboPct = Number(storeShippingCfg.combo3DiscountPct);
+  } else if (totalUnits >= 2 && Number(storeShippingCfg.combo2DiscountPct || 0) > 0) {
+    comboPct = Number(storeShippingCfg.combo2DiscountPct);
+  }
+  const comboDiscount = comboPct > 0 ? Number(((subtotal * comboPct) / 100).toFixed(2)) : 0;
+
+  let couponDiscount = 0;
+  const baseForCoupon = Math.max(0, subtotal - comboDiscount);
+  if (appliedCoupon && baseForCoupon > 0) {
     if (appliedCoupon.discountType === 'percent') {
-      discount = Number(((subtotal * appliedCoupon.discountValue) / 100).toFixed(2));
+      couponDiscount = Number(((baseForCoupon * appliedCoupon.discountValue) / 100).toFixed(2));
     } else {
-      discount = Number(Math.min(subtotal, appliedCoupon.discountValue).toFixed(2));
+      couponDiscount = Number(Math.min(baseForCoupon, appliedCoupon.discountValue).toFixed(2));
     }
   }
+
+  const discount = Number((comboDiscount + couponDiscount).toFixed(2));
   const afterDiscount = Math.max(0, subtotal - discount);
   const method = getSelectedShippingMethod();
   let shipping = 0;
@@ -164,7 +185,7 @@ function computeCheckoutNumbers() {
     }
   }
   const total = subtotal > 0 ? Number(Math.max(1, afterDiscount + shipping).toFixed(2)) : 0;
-  return { subtotal, discount, shipping, total, afterDiscount };
+  return { subtotal, comboPct, comboDiscount, couponDiscount, discount, shipping, total, afterDiscount, totalUnits };
 }
 
 function openCartDrawer() {
@@ -188,7 +209,8 @@ function closeCartDrawer() {
 function updateCartUI() {
   const cart = getCart();
   const totalItems = cart.reduce((sum, item) => sum + item.quantity, 0);
-  const totalPrice = getCartTotal(cart);
+  const nums = computeCheckoutNumbers();
+  const totalPrice = nums.afterDiscount;
 
   const badge = document.getElementById('cartCountBadge');
   if (badge) badge.textContent = totalItems;
@@ -208,18 +230,30 @@ function updateCartUI() {
     const shipFill = document.getElementById('cartFreeShipFill');
     if (shipBox && shipText && shipFill) {
       const limit = Number(storeShippingCfg.freeShippingThreshold || 299.9);
-      if (cart.length === 0 || limit <= 0) {
+      const combo2 = Number(storeShippingCfg.combo2DiscountPct || 0);
+      const combo3 = Number(storeShippingCfg.combo3DiscountPct || 0);
+      if (cart.length === 0) {
         shipBox.style.display = 'none';
       } else {
         shipBox.style.display = 'block';
-        const pct = Math.min(100, Math.round((totalPrice / limit) * 100));
+        const pct = limit > 0 ? Math.min(100, Math.round((totalPrice / limit) * 100)) : 100;
         shipFill.style.width = `${pct}%`;
-        if (totalPrice >= limit) {
-          shipText.innerHTML = `<strong style="color: var(--green-primary);">🎉 Parabéns! Você ganhou Frete Grátis!</strong>`;
-        } else {
-          const faltam = formatCurrency(limit - totalPrice);
-          shipText.innerHTML = `Faltam <strong style="color: var(--green-primary);">${faltam}</strong> para ganhar <strong>Frete Grátis</strong>!`;
+
+        let comboNote = '';
+        if (nums.comboPct > 0) {
+          comboNote = `<div style="margin-bottom:4px; color:var(--green-primary); font-weight:700;">🔥 Desconto Combo Ativo: -${nums.comboPct}% (-${formatCurrency(nums.comboDiscount)})</div>`;
+        } else if (totalItems === 1 && combo2 > 0) {
+          comboNote = `<div style="margin-bottom:4px; color:#facc15; font-size:0.78rem;">💡 Leve +1 peça e ganhe <strong>${combo2}% OFF</strong> automático!</div>`;
         }
+        if (totalItems === 2 && combo3 > combo2) {
+          comboNote += `<div style="margin-bottom:4px; color:#facc15; font-size:0.76rem;">💡 Leve +1 peça (3 no total) e suba para <strong>${combo3}% OFF</strong>!</div>`;
+        }
+
+        const shipMsg =
+          totalPrice >= limit
+            ? `<strong style="color: var(--green-primary);">🎉 Parabéns! Você ganhou Frete Grátis!</strong>`
+            : `Faltam <strong style="color: var(--green-primary);">${formatCurrency(limit - totalPrice)}</strong> para ganhar <strong>Frete Grátis</strong>!`;
+        shipText.innerHTML = `${comboNote}${shipMsg}`;
       }
     }
 
@@ -241,7 +275,7 @@ function updateCartUI() {
               <div class="cart-item-meta">Tamanho: <strong>${escHtml(item.size)}</strong></div>
               ${
                 item.customized
-                  ? `<div class="cart-item-meta" style="color: var(--green-primary);">Personalização: ${formatCustomLabel(item.customName, item.customNumber)}</div>`
+                  ? `<div class="cart-item-meta" style="color: var(--green-primary);">Personalização: ${formatCustomLabel(item.customName, item.customNumber, item.customPatch)}</div>`
                   : ''
               }
               <div style="font-weight: 700; color: var(--green-primary); font-size: 0.92rem;">
@@ -279,9 +313,12 @@ function updateCartUI() {
       shippingEl.style.color = nums.shipping === 0 && nums.subtotal > 0 ? 'var(--green-primary)' : 'var(--text-primary)';
     }
     if (discountRow && discountEl && couponTag) {
-      if (appliedCoupon && nums.discount > 0) {
+      if (nums.discount > 0) {
         discountRow.style.display = 'flex';
-        couponTag.textContent = appliedCoupon.code;
+        const tags = [];
+        if (nums.comboPct > 0) tags.push(`COMBO ${nums.comboPct}%`);
+        if (appliedCoupon) tags.push(appliedCoupon.code);
+        couponTag.textContent = tags.join(' + ');
         discountEl.textContent = `-${formatCurrency(nums.discount)}`;
       } else {
         discountRow.style.display = 'none';
@@ -327,7 +364,7 @@ function updateCartUI() {
               <span style="color: var(--green-primary);">${formatCurrency(item.price * item.quantity)}</span>
             </div>
             <div style="color: var(--text-secondary); font-size: 0.8rem;">
-              Tamanho: ${escHtml(item.size)} ${item.customized ? `| Personalização: ${formatCustomLabel(item.customName, item.customNumber)}` : ''}
+              Tamanho: ${escHtml(item.size)} ${item.customized ? `| Personalização: ${formatCustomLabel(item.customName, item.customNumber, item.customPatch)}` : ''}
             </div>
           </div>
         `
@@ -338,7 +375,6 @@ function updateCartUI() {
 }
 
 async function loadShippingConfig() {
-  if (!document.getElementById('checkoutForm')) return;
   try {
     const res = await fetch('/api/store-info');
     if (res.ok) {
@@ -346,7 +382,11 @@ async function loadShippingConfig() {
       storeShippingCfg = {
         freeShippingThreshold: Number(data.freeShippingThreshold ?? 299.9),
         pacCost: Number(data.pacCost ?? 19.9),
-        sedexCost: Number(data.sedexCost ?? 34.9)
+        sedexCost: Number(data.sedexCost ?? 34.9),
+        customNameNumberPrice: Number(data.customNameNumberPrice ?? 0),
+        customPatchPrice: Number(data.customPatchPrice ?? 15),
+        combo2DiscountPct: Number(data.combo2DiscountPct ?? 5),
+        combo3DiscountPct: Number(data.combo3DiscountPct ?? 10)
       };
       updateCartUI();
     }
@@ -549,7 +589,10 @@ function setupCheckoutMasks() {
               if (addr.bairro) document.getElementById('addrNeighborhood').value = addr.bairro;
               if (addr.localidade) document.getElementById('addrCity').value = addr.localidade;
               if (addr.uf) document.getElementById('addrState').value = addr.uf;
+              showToast('✓ Endereço preenchido automaticamente pelo CEP!');
               document.getElementById('addrNumber').focus();
+            } else {
+              showToast('CEP não encontrado. Preencha o endereço manualmente.', true);
             }
           }
         } catch {}

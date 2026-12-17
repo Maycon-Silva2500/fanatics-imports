@@ -60,7 +60,13 @@ function maskCustomerName(fullName) {
 
 async function getShippingConfig() {
   const rows = await dbAll(
-    `SELECT key, value FROM settings WHERE key IN ('free_shipping_threshold', 'shipping_pac_cost', 'shipping_sedex_cost', 'store_name', 'store_instagram', 'whatsapp_destination_number', 'top_announcement', 'featured_coupon_code', 'featured_banner_text')`
+    `SELECT key, value FROM settings WHERE key IN (
+      'free_shipping_threshold', 'shipping_pac_cost', 'shipping_sedex_cost',
+      'store_name', 'store_instagram', 'whatsapp_destination_number',
+      'top_announcement', 'featured_coupon_code', 'featured_banner_text',
+      'custom_name_number_price', 'custom_patch_price',
+      'combo_2_discount_pct', 'combo_3_discount_pct'
+    )`
   );
   const map = {};
   rows.forEach((r) => {
@@ -77,7 +83,11 @@ async function getShippingConfig() {
       map.top_announcement ||
       'ENVIO PARA TODO O BRASIL • PERSONALIZAÇÃO COM NOME E NÚMERO • INSTAGRAM: @FANATICS.IMPORTS_OFC',
     featuredCouponCode: map.featured_coupon_code || 'FANATICS10',
-    featuredBannerText: map.featured_banner_text || 'GANHE 10% OFF NA SUA PRIMEIRA COMPRA COM O CUPOM'
+    featuredBannerText: map.featured_banner_text || 'GANHE 10% OFF NA SUA PRIMEIRA COMPRA COM O CUPOM',
+    customNameNumberPrice: Math.max(0, Number(map.custom_name_number_price || 0)),
+    customPatchPrice: Math.max(0, Number(map.custom_patch_price ?? 15)),
+    combo2DiscountPct: Math.min(50, Math.max(0, Number(map.combo_2_discount_pct ?? 5))),
+    combo3DiscountPct: Math.min(50, Math.max(0, Number(map.combo_3_discount_pct ?? 10)))
   };
 }
 
@@ -241,14 +251,23 @@ router.post('/orders', async (req, res) => {
           product.promo_price !== null &&
           Number(product.promo_price) > 0 &&
           Number(product.promo_price) < Number(product.price);
-        const unitPrice = hasPromo ? Number(product.promo_price) : Number(product.price);
-        const itemTotal = Number((unitPrice * qty).toFixed(2));
-        calculatedSubtotal = Number((calculatedSubtotal + itemTotal).toFixed(2));
+        const basePrice = hasPromo ? Number(product.promo_price) : Number(product.price);
 
         const allowCustom = Boolean(product.customizable);
         const customName = allowCustom ? String(rawItem.customName || '').trim().toUpperCase().slice(0, 20) : '';
         const customNumber = allowCustom ? String(rawItem.customNumber || '').trim().slice(0, 3) : '';
-        const isCustomized = allowCustom && (customName !== '' || customNumber !== '') ? 1 : 0;
+        const customPatch = allowCustom ? String(rawItem.customPatch || '').trim().slice(0, 30) : '';
+        const hasNameOrNumber = allowCustom && (customName !== '' || customNumber !== '');
+        const hasPatch = allowCustom && customPatch !== '' && customPatch !== 'Nenhum';
+        const isCustomized = hasNameOrNumber || hasPatch ? 1 : 0;
+
+        const extraCustom = hasNameOrNumber ? Number(shippingCfg.customNameNumberPrice || 0) : 0;
+        const extraPatch = hasPatch ? Number(shippingCfg.customPatchPrice || 0) : 0;
+        const unitPrice = Number((basePrice + extraCustom + extraPatch).toFixed(2));
+        const itemTotal = Number((unitPrice * qty).toFixed(2));
+        calculatedSubtotal = Number((calculatedSubtotal + itemTotal).toFixed(2));
+
+        const combinedCustomName = [customName, hasPatch ? `[Patch: ${customPatch}]` : ''].filter(Boolean).join(' ');
 
         validatedItems.push({
           product_id: product.id,
@@ -256,7 +275,7 @@ router.post('/orders', async (req, res) => {
           category: product.category,
           size,
           customized: isCustomized,
-          custom_name: customName,
+          custom_name: combinedCustomName,
           custom_number: customNumber,
           quantity: qty,
           unit_price: unitPrice,
@@ -264,14 +283,26 @@ router.post('/orders', async (req, res) => {
         });
       }
 
+      // Desconto Progressivo de Combo (Leve 2+ ou 3+ peças)
+      const totalUnitsCount = validatedItems.reduce((sum, it) => sum + it.quantity, 0);
+      let comboDiscountPct = 0;
+      if (totalUnitsCount >= 3 && shippingCfg.combo3DiscountPct > 0) {
+        comboDiscountPct = shippingCfg.combo3DiscountPct;
+      } else if (totalUnitsCount >= 2 && shippingCfg.combo2DiscountPct > 0) {
+        comboDiscountPct = shippingCfg.combo2DiscountPct;
+      }
+      const comboDiscountAmount =
+        comboDiscountPct > 0 ? Number(((calculatedSubtotal * comboDiscountPct) / 100).toFixed(2)) : 0;
+
       // Valida cupom (se informado)
       let appliedCoupon = null;
       if (couponCode && String(couponCode).trim() !== '') {
-        appliedCoupon = await evaluateCoupon(couponCode, calculatedSubtotal);
+        appliedCoupon = await evaluateCoupon(couponCode, Math.max(0, calculatedSubtotal - comboDiscountAmount));
         await dbRun(`UPDATE coupons SET used_count = used_count + 1 WHERE id = ?`, [appliedCoupon.id]);
       }
 
-      const discountAmount = appliedCoupon ? appliedCoupon.discountAmount : 0;
+      const couponDiscountAmount = appliedCoupon ? appliedCoupon.discountAmount : 0;
+      const discountAmount = Number((comboDiscountAmount + couponDiscountAmount).toFixed(2));
       const shippingInfo = calculateShippingCost(shippingMethod, calculatedSubtotal - discountAmount, shippingCfg);
       const calculatedTotal = Number(Math.max(1, calculatedSubtotal - discountAmount + shippingInfo.cost).toFixed(2));
 
