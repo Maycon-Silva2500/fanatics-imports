@@ -2457,11 +2457,39 @@ img {
 
 .highlights-header {
   display: flex;
-  align-items: baseline;
+  align-items: center;
   justify-content: space-between;
   gap: 10px;
   flex-wrap: wrap;
   margin-bottom: 12px;
+}
+
+.highlights-nav-btns {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.highlights-nav-btn {
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  background: var(--bg-card);
+  color: var(--text-primary);
+  border: 1px solid var(--border-color);
+  font-size: 1.3rem;
+  line-height: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: var(--transition);
+}
+
+.highlights-nav-btn:hover {
+  background: var(--green-primary);
+  color: #000000;
+  border-color: var(--green-primary);
 }
 
 .highlights-header h3 {

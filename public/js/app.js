@@ -237,6 +237,39 @@ function renderHighlightsCarousel() {
       `;
     })
     .join('');
+
+  if (!track.dataset.controlsBound) {
+    track.dataset.controlsBound = '1';
+    const prevBtn = document.getElementById('highlightsPrevBtn');
+    const nextBtn = document.getElementById('highlightsNextBtn');
+    const step = () => Math.max(300, Math.round(track.clientWidth * 0.75));
+
+    if (prevBtn) {
+      prevBtn.addEventListener('click', () => {
+        track.scrollBy({ left: -step(), behavior: 'smooth' });
+      });
+    }
+    if (nextBtn) {
+      nextBtn.addEventListener('click', () => {
+        track.scrollBy({ left: step(), behavior: 'smooth' });
+      });
+    }
+    // Permite rolar horizontalmente usando a rodinha do mouse no PC
+    track.addEventListener(
+      'wheel',
+      (e) => {
+        if (Math.abs(e.deltaY) > Math.abs(e.deltaX)) {
+          const canScrollLeft = track.scrollLeft > 0;
+          const canScrollRight = track.scrollLeft + track.clientWidth < track.scrollWidth - 2;
+          if ((e.deltaY < 0 && canScrollLeft) || (e.deltaY > 0 && canScrollRight)) {
+            e.preventDefault();
+            track.scrollLeft += e.deltaY;
+          }
+        }
+      },
+      { passive: false }
+    );
+  }
 }
 
 async function loadProducts() {
